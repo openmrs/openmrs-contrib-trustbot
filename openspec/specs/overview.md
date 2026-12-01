@@ -37,7 +37,7 @@ The **OpenMRS Trust Bot** is deployed as a **Docker container** within the exist
 | System | Role | Integration Type |
 |---|---|---|
 | **Discourse** (talk.openmrs.org) | Source of trust level signals | Discourse webhooks |
-| **Keycloak** (id-new.openmrs.org) | Identity & group management; SSO source of truth | Keycloak Admin REST API |
+| **Keycloak** (id.openmrs.org) | Identity & group management; SSO source of truth | Keycloak Admin REST API |
 | **Slack** | Human-in-the-loop trust commands | Slack Bolt / slash commands |
 | **JIRA** | Issue tracker; access gated by Keycloak group | Via Keycloak group (`jira-users`, `jira-trunk-developer`) |
 | **Confluence** | Wiki; access gated by Keycloak group | Via Keycloak group (`confluence-users`) |
@@ -335,7 +335,7 @@ Security is a primary concern given the service directly controls privilege esca
 
 Per the [Grant Access to new users](https://github.com/openmrs/openmrs-contrib-itsmresources/wiki/Grant-Access-new-users) runbook:
 
-1. ITSM member logs into [Keycloak admin](https://id-new.openmrs.org/admin/) with a user-management admin account
+1. ITSM member logs into [Keycloak admin](https://id.openmrs.org/admin/) with a user-management admin account
 2. Switches to the `OpenMRS` realm
 3. Searches for the target username
 4. Opens the user → Groups tab
@@ -349,7 +349,7 @@ This manual step is what the OpenMRS Trust Bot automates.
 
 - **Infrastructure provider:** OpenStack (Jetstream + OSUOSL)
 - **IaC:** Terraform managing VMs running Docker Compose services
-- **Keycloak:** `id-new.openmrs.org` — `OpenMRS` realm
+- **Keycloak:** `id.openmrs.org` — `OpenMRS` realm
 - **Discourse:** `talk.openmrs.org`
 - **JIRA/Confluence:** Atlassian Cloud (SaaS), access controlled via Keycloak SSO groups
 - **Existing chatbots:** There are existing chat bot services in the infrastructure (see [Service-Chat-bots](https://github.com/openmrs/openmrs-contrib-itsmresources/wiki/Service-Chat-bots)) — worth reviewing for patterns/reuse

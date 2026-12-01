@@ -14,7 +14,7 @@ CONFIG_YAML = """
 discourse:
   base_url: "https://talk.openmrs.org"
 keycloak:
-  base_url: "https://id-new.openmrs.org"
+  base_url: "https://id.openmrs.org"
   realm: "OpenMRS"
 slack:
   trusted_channel_id: "C0123456789"

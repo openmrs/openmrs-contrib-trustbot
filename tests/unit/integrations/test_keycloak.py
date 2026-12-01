@@ -9,7 +9,7 @@ from src.integrations.keycloak import KeycloakClient, UserNotFoundError
 @pytest.fixture
 def client():
     return KeycloakClient(
-        base_url="https://id-new.openmrs.org",
+        base_url="https://id.openmrs.org",
         realm="OpenMRS",
         client_id="trustbot",
         client_secret="secret",
