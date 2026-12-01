@@ -12,6 +12,7 @@ import importlib
 import json
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
@@ -106,7 +107,13 @@ def mock_keycloak_client():
 
 
 def workflow_body(*, username: str = "jdoe") -> bytes:
-    payload = {"username": username, "old_trust_level": 1, "new_trust_level": 2}
+    payload = {
+        "username": username,
+        "old_trust_level": 1,
+        "new_trust_level": 2,
+        "workflow": WORKFLOW_NAME,
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
     return json.dumps(payload).encode()
 
 

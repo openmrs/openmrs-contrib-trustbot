@@ -9,6 +9,7 @@ a mocked KeycloakClient standing in for the live Keycloak Admin REST API.
 import hashlib
 import hmac
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -68,7 +69,12 @@ def sign(body: bytes) -> str:
 
 
 def post_workflow_event(test_client, *, username="jdoe", workflow_name=WORKFLOW_NAME, **extra_payload):
-    payload = {"username": username, **extra_payload}
+    payload = {
+        "username": username,
+        "workflow": workflow_name,
+        "timestamp": datetime.now(UTC).isoformat(),
+        **extra_payload,
+    }
     body = json.dumps(payload).encode()
     return test_client.post(
         "/webhook/discourse",

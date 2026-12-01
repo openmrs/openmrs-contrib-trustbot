@@ -116,6 +116,25 @@ def test_redact_headers_matches_any_case():
     assert redacted["authorization"] == "[REDACTED]"
 
 
+def test_redact_headers_replaces_discourse_workflow_signature_case_insensitively():
+    headers = {"X-Discourse-Workflow-Signature": "sha256=abc123", "X-Discourse-Workflow": "trusted"}
+
+    redacted = redact_headers(headers)
+
+    assert redacted["X-Discourse-Workflow-Signature"] == "[REDACTED]"
+    assert redacted["X-Discourse-Workflow"] == "trusted"
+    assert headers["X-Discourse-Workflow-Signature"] == "sha256=abc123"  # input untouched
+
+
+def test_redact_headers_replaces_discourse_event_signature_case_insensitively():
+    headers = {"x-discourse-event-signature": "sha256=abc123", "X-Discourse-Event": "user_promoted"}
+
+    redacted = redact_headers(headers)
+
+    assert redacted["x-discourse-event-signature"] == "[REDACTED]"
+    assert redacted["X-Discourse-Event"] == "user_promoted"
+
+
 def test_redact_slack_body_replaces_token():
     body = {"token": "deprecated-verification-token", "command": "/trust", "text": "jdoe"}
 

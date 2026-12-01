@@ -21,7 +21,11 @@ VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR"}
 # Header names are matched case-insensitively (HTTP header names are
 # case-insensitive); Slack body keys are matched exactly (they're
 # programmatic field names, not HTTP headers).
-REDACTED_HEADER_NAMES = {"authorization"}
+REDACTED_HEADER_NAMES = {
+    "authorization",
+    "x-discourse-workflow-signature",
+    "x-discourse-event-signature",
+}
 REDACTED_SLACK_BODY_FIELDS = {"token"}
 
 

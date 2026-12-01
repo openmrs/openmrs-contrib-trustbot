@@ -102,6 +102,8 @@ webhooks_router = webhooks.create_webhooks_router(
     audit_conn=audit_conn,
     rate_limiter=discourse_webhook_rate_limiter,
     dry_run=dry_run,
+    replay_window_seconds=config.discourse.replay_window_seconds,
+    minimum_promotion_trust_level=config.discourse.minimum_promotion_trust_level,
 )
 app.include_router(webhooks_router)
 

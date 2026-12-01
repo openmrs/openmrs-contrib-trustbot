@@ -15,6 +15,7 @@ import hmac
 import importlib
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -83,8 +84,14 @@ def mock_keycloak_client():
     return client
 
 
-def workflow_body(*, username: str = "jdoe") -> bytes:
-    payload = {"username": username, "old_trust_level": 1, "new_trust_level": 2}
+def workflow_body(*, username: str = "jdoe", workflow: str = WORKFLOW_NAME) -> bytes:
+    payload = {
+        "username": username,
+        "old_trust_level": 1,
+        "new_trust_level": 2,
+        "workflow": workflow,
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
     return json.dumps(payload).encode()
 
 
@@ -133,7 +140,7 @@ def test_valid_signature_with_unreferenced_workflow_name_matches_nothing(app_cli
     # No rule in the real example rules.yaml references this name --
     # any workflow name is accepted at the signature layer (there is no
     # single hardcoded one), it just matches no rule and does nothing.
-    body = workflow_body()
+    body = workflow_body(workflow="some-other-workflow")
 
     response = post_workflow(app_client, body, signature=sign(body, WORKFLOW_SECRET), workflow="some-other-workflow")
 

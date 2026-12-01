@@ -41,12 +41,27 @@ from src.triggers._discourse_common import matches_by_name
 matches = matches_by_name
 
 
-def _parse_user_promoted(payload: dict) -> tuple[str, dict]:
+def _parse_user_promoted(payload: dict, *, minimum_trust_level: int) -> tuple[str, dict] | None:
+    """Resolve the target, or return None if the promotion doesn't meet the minimum.
+
+    A native `user_promoted` webhook fires on every trust-level increase
+    (e.g. TL0->TL1), not only the threshold a given rule intends (e.g.
+    TL2) -- a below-minimum promotion is a normal, frequent Discourse
+    event, not malformed data, so this returns None (treated by
+    build_event() exactly like an unregistered event name: HTTP 200, no
+    action) rather than raising. See secure-discourse-trigger-signing
+    design.md for why this isn't an error.
+    """
     user = payload.get("user_promoted", {})
     username = user.get("username")
     if not username:
         raise ValueError("user_promoted payload missing 'user_promoted.username'")
-    return username, {"trust_level": user.get("trust_level")}
+    trust_level = user.get("trust_level")
+    if trust_level is None:
+        raise ValueError("user_promoted payload missing 'user_promoted.trust_level'")
+    if trust_level < minimum_trust_level:
+        return None
+    return username, {"trust_level": trust_level}
 
 
 def _parse_user_badge_event(payload: dict) -> tuple[str, dict]:
@@ -65,21 +80,33 @@ def _parse_user_badge_event(payload: dict) -> tuple[str, dict]:
     return username, {"badge_id": user_badge.get("badge_id")}
 
 
-# event name (X-Discourse-Event, not X-Discourse-Event-Type) -> parser
-PAYLOAD_PARSERS: dict[str, Callable[[dict], tuple[str, dict]]] = {
+# event name (X-Discourse-Event, not X-Discourse-Event-Type) -> parser.
+# Signatures aren't uniform -- _parse_user_promoted takes an extra
+# minimum_trust_level kwarg build_event() supplies below -- so this is
+# typed loosely rather than as a strict Callable[[dict], ...].
+PAYLOAD_PARSERS: dict[str, Callable[..., tuple[str, dict] | None]] = {
     "user_promoted": _parse_user_promoted,
     "user_badge_granted": _parse_user_badge_event,
     "user_badge_revoked": _parse_user_badge_event,
 }
 
 
-def build_event(event_name: str, payload: dict, *, discourse_base_url: str) -> TriggerEvent | None:
+def build_event(
+    event_name: str,
+    payload: dict,
+    *,
+    discourse_base_url: str,
+    minimum_promotion_trust_level: int = 2,
+) -> TriggerEvent | None:
     """Build a `webhook` TriggerEvent from an already-verified, already-parsed payload.
 
-    Returns None if `event_name` has no registered parser (not an error
-    — the caller should acknowledge and take no action). Raises
-    ValueError if a registered parser cannot resolve a target OpenMRS ID
-    from the payload (a real error — the caller should reject with 400).
+    Returns None if `event_name` has no registered parser, or if the
+    registered parser itself returns None (currently only
+    `_parse_user_promoted`, for a below-minimum promotion) -- neither is
+    an error, the caller should acknowledge and take no action either
+    way. Raises ValueError if a registered parser cannot resolve a
+    target OpenMRS ID from the payload (a real error — the caller should
+    reject with 400).
 
     `source` is the configured Discourse instance URL — there's no
     per-request issuer the way Slack commands have an issuing username,
@@ -90,7 +117,15 @@ def build_event(event_name: str, payload: dict, *, discourse_base_url: str) -> T
     if parser is None:
         return None
 
-    openmrs_id, normalized_payload = parser(payload)
+    if event_name == "user_promoted":
+        result = parser(payload, minimum_trust_level=minimum_promotion_trust_level)
+    else:
+        result = parser(payload)
+
+    if result is None:
+        return None
+
+    openmrs_id, normalized_payload = result
     return TriggerEvent(
         type="webhook",
         name=event_name,

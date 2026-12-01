@@ -55,6 +55,15 @@ rules:
   # default so it doesn't duplicate the Workflow-based rule above; the
   # action is idempotent, so enabling both at once is harmless, just
   # redundant.
+  #
+  # A native user_promoted event fires on every trust-level increase
+  # (e.g. TL0->TL1), not only reaching TL2 — unlike a Workflow, there's
+  # no per-rule trigger condition to narrow this. The service enforces
+  # a minimum trust level before this rule ever sees the event
+  # (config.yaml's discourse.minimum_promotion_trust_level, default 2):
+  # a promotion below it is silently ignored (HTTP 200, no action),
+  # not an error, so enabling this rule is safe without any extra
+  # configuration.
   # ---------------------------------------------------------------------------
   # - name: "Grant community edit access (user_promoted webhook)"
   #   enabled: true

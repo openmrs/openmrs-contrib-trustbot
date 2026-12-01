@@ -75,6 +75,37 @@ def test_user_promoted_raises_when_username_missing():
         build_event("user_promoted", payload, discourse_base_url=DISCOURSE_BASE_URL)
 
 
+def test_user_promoted_at_minimum_trust_level_resolves():
+    event = build_event(
+        "user_promoted",
+        user_promoted_payload(trust_level=2),
+        discourse_base_url=DISCOURSE_BASE_URL,
+        minimum_promotion_trust_level=2,
+    )
+
+    assert event is not None
+    assert event.openmrs_id == "testing"
+
+
+def test_user_promoted_below_minimum_trust_level_returns_none():
+    event = build_event(
+        "user_promoted",
+        user_promoted_payload(trust_level=1),
+        discourse_base_url=DISCOURSE_BASE_URL,
+        minimum_promotion_trust_level=2,
+    )
+
+    assert event is None
+
+
+def test_user_promoted_raises_when_trust_level_missing():
+    payload = user_promoted_payload()
+    del payload["user_promoted"]["trust_level"]
+
+    with pytest.raises(ValueError, match="trust_level"):
+        build_event("user_promoted", payload, discourse_base_url=DISCOURSE_BASE_URL)
+
+
 # --- user_badge_granted / user_badge_revoked ---
 # Discourse's real payload for both only has a numeric user_id, never a
 # username -- these tests use the forward-compatible shape (a top-level

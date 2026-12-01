@@ -29,6 +29,22 @@ needed for documentation purposes only.
 discourse:
   base_url: "https://talk.openmrs.org"
 
+  # Seconds a Discourse Workflow request's signed `timestamp` field may
+  # differ from the service's current time (past or future) before it's
+  # rejected as stale. Default 300 (5 minutes); not read by the native
+  # webhook path, which has no equivalent field to check (Discourse
+  # controls that payload/signature entirely).
+  replay_window_seconds: 300
+
+  # Minimum Discourse trust level a native user_promoted webhook event
+  # must carry before a rule using it is evaluated. A native
+  # user_promoted event fires on any trust-level increase, not only
+  # reaching this threshold -- a promotion below it is silently ignored
+  # (HTTP 200, no action), not an error. Default 2 (TL2). Not read by
+  # the Workflow path, whose own Discourse-side trigger condition
+  # already narrows which promotions fire it.
+  minimum_promotion_trust_level: 2
+
   # Discourse API credentials are supplied via environment variables:
   #   DISCOURSE_API_KEY
   #   DISCOURSE_API_USERNAME
@@ -320,8 +336,29 @@ user ID, never a username — there's an open Discourse Meta request to
 add it; until then, a rule using either trigger will reject every
 request with a clear "missing username" error rather than silently do
 nothing, and will start working automatically once Discourse adds the
-field.) A `type: workflow` payload just needs a top-level `username`
-field — the Workflow author controls the rest of the shape.
+field.) A `type: workflow` payload needs top-level `username`,
+`workflow`, and `timestamp` fields — the Workflow author controls the
+rest of the shape. See "Workflow signing: workflow and timestamp
+binding" below for why the latter two are required.
+
+### Workflow signing: workflow and timestamp binding
+A Discourse Workflow request's HMAC signature covers the entire raw
+request body, but not the `X-Discourse-Workflow` header that selects
+which rule fires — so without anything else, a captured, validly-signed
+request could be resent under a *different* header value (since every
+Workflow payload shares the same minimal shape) or replayed indefinitely.
+Two fields inside the signed payload close this: `workflow` (must equal
+the `X-Discourse-Workflow` header value — a mismatch is rejected with
+HTTP 400) and `timestamp` (ISO 8601 — rejected with HTTP 400 if outside
+`discourse.replay_window_seconds` of the service's current time, past
+or future). Both are set by the Workflow's own Code step, before it
+computes the signature, so they're covered by it like the rest of the
+body — see README.md's "Set up a Discourse Workflow" section for the
+exact Code step change needed.
+
+This is deliberately scoped to the Workflow path only: native Discourse
+webhooks compute their entire payload and signature on Discourse's own
+servers, so this project has no way to add a signed field to them.
 
 ### `slack_notify` action: optional `channel`, templated `message`
 `type: slack_notify` posts a message to Slack when a rule fires.

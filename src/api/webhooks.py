@@ -26,18 +26,33 @@ distinct delivery mechanisms, branching on which header is present:
     1. Verifies X-Discourse-Workflow-Signature (HMAC-SHA256 over the raw
        body, using DISCOURSE_WORKFLOW_SECRET); rejects with HTTP 403.
     2. Parses the JSON body; requires a top-level `username` field.
-    3. Builds a `workflow` TriggerEvent (named after the header's
+    3. Requires the payload's top-level `workflow` field to match the
+       X-Discourse-Workflow header value, and a top-level `timestamp`
+       (ISO 8601) within `discourse.replay_window_seconds` of now;
+       rejects with HTTP 400 otherwise (see _validate_workflow_envelope
+       and secure-discourse-trigger-signing design.md for why -- the
+       header alone isn't covered by the signature, so without this a
+       captured signed body could be replayed under a different
+       workflow name, or indefinitely).
+    4. Builds a `workflow` TriggerEvent (named after the header's
        value — any name, not a single hardcoded one) and evaluates it
        against the rules engine.
 
   Neither header present: HTTP 400.
 
 Both branches respond HTTP 200 once processed, regardless of whether any
-rule matched. There is no replay-window/staleness check (removed — every
-action this service takes is idempotent, see
-restructure-discourse-triggers design.md). There's no framework here
-doing signature verification or request-context plumbing for us the way
-slack-bolt does for the Slack commands — this module hand-rolls both.
+rule matched. The Workflow branch's replay-window check (see above) was
+removed in restructure-discourse-triggers under the rationale that every
+action is idempotent, so a replay is harmless -- re-added in
+secure-discourse-trigger-signing once that stopped holding (a stale
+`trusted` replay can undo a legitimate later revoke). The native webhook
+branch still has no replay-window check: Discourse controls that payload
+and signature entirely, so this project can't add a signed field to it
+the way the Workflow path's payload (fully authored by this project) can
+-- an accepted, documented limitation, not an oversight. There's no
+framework here doing signature verification or request-context plumbing
+for us the way slack-bolt does for the Slack commands — this module
+hand-rolls both.
 """
 
 from __future__ import annotations
@@ -48,6 +63,7 @@ import json
 import logging
 import sqlite3
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -70,6 +86,8 @@ class WebhookContext:
     audit_conn: sqlite3.Connection
     rate_limiter: RateLimiter
     dry_run: bool = False
+    replay_window_seconds: int = 300
+    minimum_promotion_trust_level: int = 2
 
 
 def _verify_signature(raw_body: bytes, signature_header: str | None, secret: str) -> bool:
@@ -94,6 +112,47 @@ def _parse_json_object(raw_body: bytes) -> dict:
     return payload
 
 
+def _validate_workflow_envelope(
+    payload: dict, *, header_workflow_name: str, replay_window_seconds: int
+) -> None:
+    """Raise ValueError if the signed payload's workflow/timestamp binding fails.
+
+    `workflow` and `timestamp` are both part of the signed body, so
+    neither can be tampered with here without invalidating the
+    signature already checked by the caller -- these checks instead
+    guard against a different, still-validly-signed captured request
+    being replayed under a different X-Discourse-Workflow header value
+    (workflow/header mismatch), or replayed long after it was first
+    sent (timestamp outside the replay window). Presence/format checks
+    for both fields run before either the mismatch check or the
+    window check, so a payload missing one field always reports that,
+    regardless of the other field's state.
+    """
+    payload_workflow_name = payload.get("workflow")
+    if not isinstance(payload_workflow_name, str) or not payload_workflow_name:
+        raise ValueError("payload missing required 'workflow' field")
+
+    timestamp = payload.get("timestamp")
+    if not isinstance(timestamp, str):
+        raise ValueError("payload missing required 'timestamp' field")
+    try:
+        event_time = datetime.fromisoformat(timestamp)
+    except ValueError as exc:
+        raise ValueError(f"'timestamp' is not a valid ISO 8601 string: {exc}") from exc
+
+    if payload_workflow_name != header_workflow_name:
+        raise ValueError(
+            f"payload 'workflow' field ({payload_workflow_name!r}) does not match "
+            f"X-Discourse-Workflow header ({header_workflow_name!r})"
+        )
+
+    if event_time.tzinfo is None:
+        event_time = event_time.replace(tzinfo=UTC)
+    delta_seconds = abs((datetime.now(UTC) - event_time).total_seconds())
+    if delta_seconds > replay_window_seconds:
+        raise ValueError("timestamp outside replay window")
+
+
 def _source_ip(request: Request) -> str:
     """Source IP for rate-limiting: first X-Forwarded-For address, else the connecting client."""
     forwarded_for = request.headers.get("X-Forwarded-For")
@@ -110,6 +169,8 @@ def create_webhooks_router(
     audit_conn: sqlite3.Connection,
     rate_limiter: RateLimiter,
     dry_run: bool = False,
+    replay_window_seconds: int = 300,
+    minimum_promotion_trust_level: int = 2,
 ) -> APIRouter:
     """Construct and return the configured webhook router."""
     context = WebhookContext(
@@ -119,6 +180,8 @@ def create_webhooks_router(
         audit_conn=audit_conn,
         rate_limiter=rate_limiter,
         dry_run=dry_run,
+        replay_window_seconds=replay_window_seconds,
+        minimum_promotion_trust_level=minimum_promotion_trust_level,
     )
     router = APIRouter()
 
@@ -151,7 +214,10 @@ def create_webhooks_router(
             try:
                 payload = _parse_json_object(raw_body)
                 event = discourse_webhook.build_event(
-                    event_name, payload, discourse_base_url=context.discourse_base_url
+                    event_name,
+                    payload,
+                    discourse_base_url=context.discourse_base_url,
+                    minimum_promotion_trust_level=context.minimum_promotion_trust_level,
                 )
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -171,6 +237,11 @@ def create_webhooks_router(
 
             try:
                 payload = _parse_json_object(raw_body)
+                _validate_workflow_envelope(
+                    payload,
+                    header_workflow_name=workflow_name,
+                    replay_window_seconds=context.replay_window_seconds,
+                )
                 event = discourse_workflow.build_event(
                     workflow_name, payload, discourse_base_url=context.discourse_base_url
                 )

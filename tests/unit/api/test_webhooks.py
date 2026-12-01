@@ -11,6 +11,7 @@ rules.yaml.
 import hashlib
 import hmac
 import json
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -31,7 +32,13 @@ def sign(body: bytes, secret: str) -> str:
 
 
 def workflow_payload(**overrides) -> dict:
-    payload = {"username": "jdoe", "old_trust_level": 1, "new_trust_level": 2}
+    payload = {
+        "username": "jdoe",
+        "old_trust_level": 1,
+        "new_trust_level": 2,
+        "workflow": "trusted",
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
     payload.update(overrides)
     return payload
 
@@ -235,13 +242,94 @@ def test_any_workflow_name_is_accepted_at_the_signature_layer(client, tmp_path, 
     monkeypatch.setenv("RULES_PATH", str(empty_rules_path))
 
     test_client, conn = client
-    body = json.dumps(workflow_payload()).encode()
+    body = json.dumps(workflow_payload(workflow="some-other-workflow")).encode()
 
     response = post_workflow(
         test_client, body, signature=sign(body, WORKFLOW_SECRET), workflow="some-other-workflow"
     )
 
     assert response.status_code == 200
+
+
+def test_workflow_missing_workflow_field_returns_400(client):
+    test_client, conn = client
+    payload = workflow_payload()
+    del payload["workflow"]
+    body = json.dumps(payload).encode()
+
+    response = post_workflow(test_client, body, signature=sign(body, WORKFLOW_SECRET))
+
+    assert response.status_code == 400
+    assert audit_row_count(conn) == 0
+
+
+def test_workflow_field_mismatched_with_header_returns_400(client):
+    test_client, conn = client
+    body = json.dumps(workflow_payload(workflow="untrusted")).encode()
+
+    response = post_workflow(test_client, body, signature=sign(body, WORKFLOW_SECRET), workflow="trusted")
+
+    assert response.status_code == 400
+    assert audit_row_count(conn) == 0
+
+
+def test_workflow_missing_timestamp_returns_400(client):
+    test_client, conn = client
+    payload = workflow_payload()
+    del payload["timestamp"]
+    body = json.dumps(payload).encode()
+
+    response = post_workflow(test_client, body, signature=sign(body, WORKFLOW_SECRET))
+
+    assert response.status_code == 400
+    assert audit_row_count(conn) == 0
+
+
+def test_workflow_malformed_timestamp_returns_400(client):
+    test_client, conn = client
+    body = json.dumps(workflow_payload(timestamp="not-a-timestamp")).encode()
+
+    response = post_workflow(test_client, body, signature=sign(body, WORKFLOW_SECRET))
+
+    assert response.status_code == 400
+    assert audit_row_count(conn) == 0
+
+
+def test_workflow_timestamp_just_inside_replay_window_is_accepted(client, tmp_path, monkeypatch):
+    empty_rules_path = tmp_path / "rules.yaml"
+    empty_rules_path.write_text("rules: []\n")
+    monkeypatch.setenv("RULES_PATH", str(empty_rules_path))
+
+    test_client, conn = client
+    # default replay_window_seconds is 300; 290s old is within it.
+    stamp = (datetime.now(UTC) - timedelta(seconds=290)).isoformat()
+    body = json.dumps(workflow_payload(timestamp=stamp)).encode()
+
+    response = post_workflow(test_client, body, signature=sign(body, WORKFLOW_SECRET))
+
+    assert response.status_code == 200
+
+
+def test_workflow_timestamp_too_old_is_rejected(client):
+    test_client, conn = client
+    stamp = (datetime.now(UTC) - timedelta(seconds=310)).isoformat()
+    body = json.dumps(workflow_payload(timestamp=stamp)).encode()
+
+    response = post_workflow(test_client, body, signature=sign(body, WORKFLOW_SECRET))
+
+    assert response.status_code == 400
+    assert audit_row_count(conn) == 0
+
+
+def test_workflow_timestamp_too_far_in_the_future_is_rejected(client):
+    test_client, conn = client
+    stamp = (datetime.now(UTC) + timedelta(seconds=310)).isoformat()
+    body = json.dumps(workflow_payload(timestamp=stamp)).encode()
+
+    response = post_workflow(test_client, body, signature=sign(body, WORKFLOW_SECRET))
+
+    assert response.status_code == 400
+    assert audit_row_count(conn) == 0
 
 
 def test_workflow_invalid_signature_logs_warning(client, caplog):

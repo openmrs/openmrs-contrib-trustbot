@@ -166,9 +166,18 @@ config, so any name you choose works as long as a rule references it.
     for a description.
   * An HTTP request step POSTing to `https://example.ngrok-free.dev/webhook/discourse`
     (your ngrok URL + `/webhook/discourse`) with a JSON body that
-    includes at minimum a top-level `username` field (required — this
-    is the target OpenMRS ID); include whatever else your rule's
-    action needs
+    includes at minimum: a top-level `username` field (required — this
+    is the target OpenMRS ID); a top-level `workflow` field set to the
+    same name you use for the `X-Discourse-Workflow` header below
+    (required — cross-checked against that header so a captured signed
+    request can't be replayed under a different workflow name); and a
+    top-level `timestamp` field set to the current time in ISO 8601
+    (required — rejected if older or newer than
+    `discourse.replay_window_seconds`, default 5 minutes, so a captured
+    signed request can't be replayed indefinitely). Include whatever
+    else your rule's action needs. All three fields must be set by the
+    Code step *before* it computes the signature below, since they're
+    part of the signed body.
   * A custom header `X-Discourse-Workflow-Signature` with value `{{ $("Code").item.json.signature }}`
   * A custom header `X-Discourse-Workflow` set to a name of your
     choosing (e.g. `trusted`) — this is the `name` your `rules.yaml`

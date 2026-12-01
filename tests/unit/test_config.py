@@ -65,3 +65,47 @@ def test_slack_default_log_length_respects_explicit_value(tmp_path):
     config = load_config(config_path)
 
     assert config.slack.default_log_length == 25
+
+
+def test_discourse_replay_window_seconds_defaults_to_300_when_absent(tmp_path):
+    raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
+    raw["discourse"].pop("replay_window_seconds", None)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(raw))
+
+    config = load_config(config_path)
+
+    assert config.discourse.replay_window_seconds == 300
+
+
+def test_discourse_replay_window_seconds_respects_explicit_value(tmp_path):
+    raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
+    raw["discourse"]["replay_window_seconds"] = 60
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(raw))
+
+    config = load_config(config_path)
+
+    assert config.discourse.replay_window_seconds == 60
+
+
+def test_discourse_minimum_promotion_trust_level_defaults_to_2_when_absent(tmp_path):
+    raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
+    raw["discourse"].pop("minimum_promotion_trust_level", None)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(raw))
+
+    config = load_config(config_path)
+
+    assert config.discourse.minimum_promotion_trust_level == 2
+
+
+def test_discourse_minimum_promotion_trust_level_respects_explicit_value(tmp_path):
+    raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
+    raw["discourse"]["minimum_promotion_trust_level"] = 3
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(raw))
+
+    config = load_config(config_path)
+
+    assert config.discourse.minimum_promotion_trust_level == 3

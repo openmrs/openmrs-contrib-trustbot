@@ -130,6 +130,18 @@ def test_no_op_grant_when_already_trusted(client):
     assert status == "no_change"
 
 
+def test_sub_threshold_promotion_returns_200_without_action(client):
+    test_client, conn = client
+    keycloak_client = MagicMock()
+    keycloak_integration.set_client(keycloak_client)
+
+    response = post_user_promoted_event(test_client, trust_level=1)
+
+    assert response.status_code == 200
+    keycloak_client.add_user_to_groups.assert_not_called()
+    assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == 0
+
+
 def test_no_rule_matches_different_event_name(client):
     test_client, conn = client
     keycloak_client = MagicMock()
