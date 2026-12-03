@@ -59,3 +59,28 @@ def test_build_event_raises_when_username_missing():
             {"old_trust_level": 1, "new_trust_level": 2},
             discourse_base_url=DISCOURSE_BASE_URL,
         )
+
+
+def test_build_event_normalizes_mixed_case_username():
+    event = build_event(
+        "trusted", {"username": "JDoe"}, discourse_base_url=DISCOURSE_BASE_URL
+    )
+
+    assert event.openmrs_id == "jdoe"
+
+
+def test_build_event_raises_when_username_blank():
+    # Passes the field-presence check but must still fail the format
+    # check -- this is the "blank username" gap the original payload
+    # shape allowed.
+    with pytest.raises(ValueError, match="valid OpenMRS ID"):
+        build_event("trusted", {"username": ""}, discourse_base_url=DISCOURSE_BASE_URL)
+
+
+def test_build_event_raises_when_username_invalid():
+    with pytest.raises(ValueError, match="valid OpenMRS ID"):
+        build_event(
+            "trusted",
+            {"username": "../admin/users/list/active"},
+            discourse_base_url=DISCOURSE_BASE_URL,
+        )

@@ -45,15 +45,24 @@ channel, not only the issuing user.
 
 ### Requirement: Usage hints and rate-limit rejections remain ephemeral
 A usage hint (shown when a command is issued with no target OpenMRS
-ID, or with an invalid argument) and a rate-limit rejection message
-SHALL remain ephemeral, visible only to the issuing user — neither is
-a result worth broadcasting to the channel.
+ID, an OpenMRS ID that fails the `openmrs-id-validation` capability's
+format check, or — for `/trust-activity` — an invalid argument) and a
+rate-limit rejection message SHALL remain ephemeral, visible only to
+the issuing user — neither is a result worth broadcasting to the
+channel.
 
 #### Scenario: A command is issued with no target ID
 - **WHEN** `/trust`, `/trust-revoke`, `/trust-status`, or
   `/trust-activity` is issued with no OpenMRS ID (or, for
   `/trust-activity`, an invalid argument)
 - **THEN** the usage hint is visible only to the issuing user
+
+#### Scenario: A command is issued with an invalid OpenMRS ID
+- **WHEN** `/trust`, `/trust-revoke`, or `/trust-status` is issued
+  with an OpenMRS ID that fails the `openmrs-id-validation`
+  capability's format check
+- **THEN** the usage hint is visible only to the issuing user, the
+  same as if no OpenMRS ID had been given at all
 
 #### Scenario: A user is rate limited
 - **WHEN** a Slack user exceeds the configured command rate limit
@@ -86,7 +95,8 @@ delayed response does.
 
 #### Scenario: A missing or invalid argument's invocation stays hidden
 - **WHEN** `/trust`, `/trust-revoke`, or `/trust-status` is issued
-  with no OpenMRS ID, or `/trust-activity` is issued with a
+  with no OpenMRS ID or one that fails the `openmrs-id-validation`
+  capability's format check, or `/trust-activity` is issued with a
   non-numeric or non-positive argument
 - **THEN** the immediate acknowledgment carries no `response_type`,
   consistent with the usage hint that follows remaining ephemeral

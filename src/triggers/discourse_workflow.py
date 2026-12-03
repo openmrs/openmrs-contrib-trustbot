@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from src.engine.models import TriggerEvent
 from src.triggers._discourse_common import matches_by_name
+from src.validation import normalize_openmrs_id
 
 matches = matches_by_name
 
@@ -22,7 +23,10 @@ matches = matches_by_name
 def build_event(workflow_name: str, payload: dict, *, discourse_base_url: str) -> TriggerEvent:
     """Build a `workflow` TriggerEvent from an already-verified, already-parsed payload.
 
-    Raises ValueError if `payload` has no top-level `username` field.
+    Raises ValueError if `payload` has no top-level `username` field, or
+    if that field fails the openmrs-id-validation capability's format
+    check (including a blank value, which passes the presence check
+    above but not this one).
 
     `source` is the configured Discourse instance URL — there's no
     per-request issuer the way Slack commands have an issuing username,
@@ -32,11 +36,17 @@ def build_event(workflow_name: str, payload: dict, *, discourse_base_url: str) -
     if "username" not in payload:
         raise ValueError("workflow payload missing required 'username' field")
 
+    openmrs_id = normalize_openmrs_id(payload["username"])
+    if openmrs_id is None:
+        raise ValueError(
+            f"workflow payload's 'username' field is not a valid OpenMRS ID: {payload['username']!r}"
+        )
+
     rest = {k: v for k, v in payload.items() if k != "username"}
     return TriggerEvent(
         type="workflow",
         name=workflow_name,
-        openmrs_id=payload["username"],
+        openmrs_id=openmrs_id,
         source=discourse_base_url,
         payload=rest,
     )

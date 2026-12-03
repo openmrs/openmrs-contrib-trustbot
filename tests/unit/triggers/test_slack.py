@@ -97,3 +97,63 @@ def test_build_revoke_event_strips_whitespace_from_target_id():
     event = build_revoke_event(command, trusted_channel_id="C0123456789")
 
     assert event.openmrs_id == "jdoe"
+
+
+def test_build_trust_event_normalizes_mixed_case_target_id():
+    command = {"channel_id": "C0123456789", "text": "JDoe", "user_name": "alice"}
+
+    event = build_trust_event(command, trusted_channel_id="C0123456789")
+
+    assert event.openmrs_id == "jdoe"
+
+
+def test_build_trust_event_blanks_out_invalid_target_id():
+    command = {
+        "channel_id": "C0123456789",
+        "text": "../admin/users/list/active",
+        "user_name": "alice",
+    }
+
+    event = build_trust_event(command, trusted_channel_id="C0123456789")
+
+    assert event is not None
+    assert event.openmrs_id == ""
+
+
+def test_build_trust_event_blanks_out_blank_target_id():
+    command = {"channel_id": "C0123456789", "text": "", "user_name": "alice"}
+
+    event = build_trust_event(command, trusted_channel_id="C0123456789")
+
+    assert event is not None
+    assert event.openmrs_id == ""
+
+
+def test_build_revoke_event_normalizes_mixed_case_target_id():
+    command = {"channel_id": "C0123456789", "text": "JDoe", "user_name": "alice"}
+
+    event = build_revoke_event(command, trusted_channel_id="C0123456789")
+
+    assert event.openmrs_id == "jdoe"
+
+
+def test_build_revoke_event_blanks_out_invalid_target_id():
+    command = {
+        "channel_id": "C0123456789",
+        "text": "../admin/users/list/active",
+        "user_name": "alice",
+    }
+
+    event = build_revoke_event(command, trusted_channel_id="C0123456789")
+
+    assert event is not None
+    assert event.openmrs_id == ""
+
+
+def test_build_revoke_event_blanks_out_blank_target_id():
+    command = {"channel_id": "C0123456789", "text": "", "user_name": "alice"}
+
+    event = build_revoke_event(command, trusted_channel_id="C0123456789")
+
+    assert event is not None
+    assert event.openmrs_id == ""

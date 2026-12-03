@@ -35,6 +35,7 @@ from src.integrations.keycloak import UserNotFoundError
 from src.logging_setup import redact_headers, redact_slack_body
 from src.ratelimit import RateLimiter
 from src.triggers.slack import build_revoke_event, build_trust_event
+from src.validation import normalize_openmrs_id
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +118,7 @@ def create_slack_app(
     @app.command("/trust-status")
     def handle_trust_status_command(ack, command, respond) -> None:
         channel_ok = command.get("channel_id") == context.trusted_channel_id
-        argument_ok = bool((command.get("text") or "").strip())
+        argument_ok = normalize_openmrs_id(command.get("text") or "") is not None
         if channel_ok and argument_ok:
             ack(response_type="in_channel")
         else:
@@ -243,7 +244,7 @@ def _handle_trust_status(command: dict, context: SlackContext, respond) -> None:
         )
         return  # wrong channel: silent rejection, no response
 
-    openmrs_id = (command.get("text") or "").strip()
+    openmrs_id = normalize_openmrs_id(command.get("text") or "") or ""
     if not openmrs_id:
         respond("Usage: `/trust-status <openmrs-id>`")
         return

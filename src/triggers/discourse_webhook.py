@@ -37,6 +37,7 @@ from collections.abc import Callable
 
 from src.engine.models import TriggerEvent
 from src.triggers._discourse_common import matches_by_name
+from src.validation import normalize_openmrs_id
 
 matches = matches_by_name
 
@@ -105,8 +106,10 @@ def build_event(
     `_parse_user_promoted`, for a below-minimum promotion) -- neither is
     an error, the caller should acknowledge and take no action either
     way. Raises ValueError if a registered parser cannot resolve a
-    target OpenMRS ID from the payload (a real error — the caller should
-    reject with 400).
+    target OpenMRS ID from the payload, or if the resolved value fails
+    the openmrs-id-validation capability's format check -- validated
+    once here rather than inside each parser, so a future parser gets
+    this for free (a real error — the caller should reject with 400).
 
     `source` is the configured Discourse instance URL — there's no
     per-request issuer the way Slack commands have an issuing username,
@@ -125,7 +128,11 @@ def build_event(
     if result is None:
         return None
 
-    openmrs_id, normalized_payload = result
+    raw_openmrs_id, normalized_payload = result
+    openmrs_id = normalize_openmrs_id(raw_openmrs_id)
+    if openmrs_id is None:
+        raise ValueError(f"resolved OpenMRS ID is not valid: {raw_openmrs_id!r}")
+
     return TriggerEvent(
         type="webhook",
         name=event_name,

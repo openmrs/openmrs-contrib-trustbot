@@ -106,6 +106,25 @@ def test_user_promoted_raises_when_trust_level_missing():
         build_event("user_promoted", payload, discourse_base_url=DISCOURSE_BASE_URL)
 
 
+def test_user_promoted_normalizes_mixed_case_username():
+    event = build_event(
+        "user_promoted",
+        user_promoted_payload(username="Testing"),
+        discourse_base_url=DISCOURSE_BASE_URL,
+    )
+
+    assert event.openmrs_id == "testing"
+
+
+def test_user_promoted_raises_when_username_invalid():
+    with pytest.raises(ValueError, match="valid"):
+        build_event(
+            "user_promoted",
+            user_promoted_payload(username="../admin/users/list/active"),
+            discourse_base_url=DISCOURSE_BASE_URL,
+        )
+
+
 # --- user_badge_granted / user_badge_revoked ---
 # Discourse's real payload for both only has a numeric user_id, never a
 # username -- these tests use the forward-compatible shape (a top-level
@@ -169,4 +188,23 @@ def test_user_badge_revoked_raises_on_real_payload_with_no_username():
     with pytest.raises(ValueError, match="username"):
         build_event(
             "user_badge_revoked", user_badge_payload(), discourse_base_url=DISCOURSE_BASE_URL
+        )
+
+
+def test_user_badge_granted_normalizes_mixed_case_username():
+    event = build_event(
+        "user_badge_granted",
+        user_badge_payload(username="Testing"),
+        discourse_base_url=DISCOURSE_BASE_URL,
+    )
+
+    assert event.openmrs_id == "testing"
+
+
+def test_user_badge_granted_raises_when_username_invalid():
+    with pytest.raises(ValueError, match="valid"):
+        build_event(
+            "user_badge_granted",
+            user_badge_payload(username="../admin/users/list/active"),
+            discourse_base_url=DISCOURSE_BASE_URL,
         )

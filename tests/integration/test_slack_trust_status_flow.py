@@ -152,6 +152,44 @@ def test_unknown_openmrs_id_short_circuits_before_discourse_and_audit(context):
     discourse_client.get_trust_level.assert_not_called()
 
 
+def test_invalid_openmrs_id_shows_usage_hint_without_calling_discourse_or_keycloak(context):
+    # Regression test for the confirmed SSRF/path-traversal: an invalid
+    # argument must never reach discourse_integration's get_trust_level()
+    # (which would otherwise send an authenticated request built from
+    # this value) or Keycloak -- it must be rejected before either.
+    keycloak_client = MagicMock()
+    keycloak_integration.set_client(keycloak_client)
+    discourse_client = MagicMock()
+    discourse_integration.set_client(discourse_client)
+
+    responses, respond = capturing_respond()
+    _handle_trust_status(
+        make_command(text="../admin/users/list/active"), context, respond
+    )
+
+    assert len(responses) == 1
+    response, kwargs = responses[0]
+    assert "Usage:" in response
+    assert kwargs == {}
+    keycloak_client.get_user_groups.assert_not_called()
+    discourse_client.get_trust_level.assert_not_called()
+
+
+def test_mixed_case_openmrs_id_is_normalized_to_lowercase(context):
+    keycloak_client = MagicMock()
+    keycloak_client.get_user_groups.return_value = ["jira-users"]
+    keycloak_integration.set_client(keycloak_client)
+    discourse_client = MagicMock()
+    discourse_client.get_trust_level.return_value = 2
+    discourse_integration.set_client(discourse_client)
+
+    responses, respond = capturing_respond()
+    _handle_trust_status(make_command(text="JDoe"), context, respond)
+
+    keycloak_client.get_user_groups.assert_called_once_with("jdoe")
+    discourse_client.get_trust_level.assert_called_once_with("jdoe")
+
+
 def test_wrong_channel_produces_no_response(context):
     keycloak_client = MagicMock()
     keycloak_integration.set_client(keycloak_client)

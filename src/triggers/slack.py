@@ -10,6 +10,7 @@ check belongs here, not further downstream.
 from __future__ import annotations
 
 from src.engine.models import Trigger, TriggerEvent
+from src.validation import normalize_openmrs_id
 
 
 def matches_trust(trigger: Trigger, event: TriggerEvent) -> bool:
@@ -43,7 +44,7 @@ def build_trust_event(command: dict, *, trusted_channel_id: str) -> TriggerEvent
     if command.get("channel_id") != trusted_channel_id:
         return None
 
-    openmrs_id = (command.get("text") or "").strip()
+    openmrs_id = normalize_openmrs_id(command.get("text") or "") or ""
     return TriggerEvent(
         type="slack_trust_command",
         openmrs_id=openmrs_id,
@@ -62,7 +63,7 @@ def build_revoke_event(command: dict, *, trusted_channel_id: str) -> TriggerEven
     if command.get("channel_id") != trusted_channel_id:
         return None
 
-    openmrs_id = (command.get("text") or "").strip()
+    openmrs_id = normalize_openmrs_id(command.get("text") or "") or ""
     return TriggerEvent(
         type="slack_revoke_command",
         openmrs_id=openmrs_id,

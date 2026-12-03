@@ -116,6 +116,17 @@ class TestTrustCommand:
 
         assert ack_calls == [{}]
 
+    def test_invalid_argument_acks_bare(self, tmp_path):
+        app = make_app(tmp_path)
+        ack_calls, ack = capturing_ack()
+        _, respond = capturing_respond()
+
+        ack_function_for(app, "/trust")(
+            ack=ack, command=make_command("../admin/users/list/active"), respond=respond
+        )
+
+        assert ack_calls == [{}]
+
 
 class TestRevokeCommand:
     def test_valid_command_acks_in_channel(self, tmp_path):
@@ -150,6 +161,17 @@ class TestRevokeCommand:
         _, respond = capturing_respond()
 
         ack_function_for(app, "/trust-revoke")(ack=ack, command=make_command(""), respond=respond)
+
+        assert ack_calls == [{}]
+
+    def test_invalid_argument_acks_bare(self, tmp_path):
+        app = make_app(tmp_path)
+        ack_calls, ack = capturing_ack()
+        _, respond = capturing_respond()
+
+        ack_function_for(app, "/trust-revoke")(
+            ack=ack, command=make_command("../admin/users/list/active"), respond=respond
+        )
 
         assert ack_calls == [{}]
 
@@ -190,6 +212,17 @@ class TestTrustStatusCommand:
         _, respond = capturing_respond()
 
         ack_function_for(app, "/trust-status")(ack=ack, command=make_command(""), respond=respond)
+
+        assert ack_calls == [{}]
+
+    def test_invalid_argument_acks_bare(self, tmp_path):
+        app = make_app(tmp_path)
+        ack_calls, ack = capturing_ack()
+        _, respond = capturing_respond()
+
+        ack_function_for(app, "/trust-status")(
+            ack=ack, command=make_command("../admin/users/list/active"), respond=respond
+        )
 
         assert ack_calls == [{}]
 
