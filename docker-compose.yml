@@ -4,7 +4,11 @@ services:
     image: openmrsinfra/trustbot:latest
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      # Bound to localhost only -- the reverse proxy (nginx) runs on the
+      # same host and reaches this over loopback; publishing on all
+      # interfaces would let the port be reached directly, bypassing
+      # the proxy's signature/channel-restriction checks entirely.
+      - "127.0.0.1:8080:8080"
     env_file:
       - .env
     environment:

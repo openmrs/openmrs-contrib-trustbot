@@ -80,18 +80,25 @@ switching between them.
 ## Operating assumptions
 
 - **Reverse proxy headers.** The service assumes it sits behind a
-  reverse proxy that sets `X-Forwarded-For` and `X-Real-IP` on every
-  request it forwards (e.g. nginx's `proxy_set_header X-Forwarded-For
-  $proxy_add_x_forwarded_for;` and `proxy_set_header X-Real-IP
-  $remote_addr;`). `src/api/webhooks.py`'s `_source_ip()` already
-  prefers `X-Forwarded-For` when present, falling back to the raw
-  connecting socket address otherwise. Without those headers set, the
+  single reverse proxy that sets `X-Forwarded-For` and `X-Real-IP` on
+  every request it forwards (e.g. nginx's `proxy_set_header
+  X-Forwarded-For $proxy_add_x_forwarded_for;` and `proxy_set_header
+  X-Real-IP $remote_addr;`). `$proxy_add_x_forwarded_for` *appends* the
+  real connecting peer's address to whatever value a caller already
+  sent, rather than replacing it — so `src/api/webhooks.py`'s
+  `_source_ip()` uses the *last* comma-separated `X-Forwarded-For`
+  value (the one the proxy itself appended), not the first (which a
+  caller could set to anything). Without that header set at all, the
   Discourse webhook's per-source-IP rate limiting degrades to a single
-  shared bucket for every caller behind the proxy. If the service is
-  also reachable directly (bypassing the proxy), a caller could forge
-  its own `X-Forwarded-For` to dodge that rate limit — this does not
-  allow forging a signature or bypassing authorization, only evading
-  the rate limit, but the proxy should be the only path in.
+  shared bucket for every caller behind the proxy. `docker-compose.yml`
+  binds the published port to `127.0.0.1` so the proxy (expected to run
+  on the same host) is the only path in by default; a deployment where
+  the service is still reachable directly — bypassing the proxy
+  entirely, e.g. over a network the host is exposed on — would let a
+  caller set its own `X-Forwarded-For` with no proxy to append a real
+  value after it, evading the rate limit (not a signature or
+  authorization bypass, only the rate limit) — avoiding that is a
+  network-topology/firewall responsibility outside this repo.
 - **Log timestamps are UTC.** Every timestamp the service logs — the
   stdout JSON application log and the SQLite audit log alike — is UTC,
   regardless of the host's local timezone.

@@ -36,9 +36,28 @@ class RateLimiter:
         """
         now = time.monotonic()
         with self._lock:
+            self._prune_expired(now)
             window_start, count = self._counters.get(key, (now, 0))
             if now - window_start >= self._window_seconds:
                 window_start, count = now, 0
             count += 1
             self._counters[key] = (window_start, count)
             return count <= self._max_requests
+
+    def _prune_expired(self, now: float) -> None:
+        """Drop every key whose window has already closed.
+
+        Called with self._lock already held. Bounds memory to roughly
+        the number of distinct keys seen within the current rolling
+        window, not the number ever seen over the process's lifetime --
+        see add-rate-limiting's archived design.md for the
+        previously-accepted risk this revisits, and
+        fix-source-ip-trust-and-rate-limiter-memory's design.md for why.
+        """
+        expired = [
+            k
+            for k, (window_start, _) in self._counters.items()
+            if now - window_start >= self._window_seconds
+        ]
+        for k in expired:
+            del self._counters[k]

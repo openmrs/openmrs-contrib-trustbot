@@ -40,6 +40,22 @@ def test_counter_resets_after_window_elapses():
     assert limiter.is_allowed("a") is True
 
 
+def test_expired_entries_are_pruned_on_subsequent_access():
+    limiter = RateLimiter(max_requests=1, window_seconds=0.05)
+
+    assert limiter.is_allowed("a") is True
+    assert "a" in limiter._counters
+
+    time.sleep(0.1)
+
+    # "a"'s window has closed; a request for a different key should
+    # prune it rather than letting it linger in the dict forever.
+    limiter.is_allowed("b")
+
+    assert "a" not in limiter._counters
+    assert "b" in limiter._counters
+
+
 def test_concurrent_calls_never_allow_more_than_max_requests():
     limiter = RateLimiter(max_requests=50, window_seconds=60)
     allowed_count = 0

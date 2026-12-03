@@ -374,7 +374,7 @@ def test_request_exceeding_rate_limit_returns_429_before_signature_check():
         assert audit_row_count(conn) == 0
 
 
-def test_rate_limit_keyed_by_first_x_forwarded_for_address():
+def test_rate_limit_keyed_by_last_x_forwarded_for_address():
     limiter = RateLimiter(max_requests=1, window_seconds=60)
     test_client, conn = make_client(rate_limiter=limiter)
     with test_client:
@@ -393,14 +393,51 @@ def test_rate_limit_keyed_by_first_x_forwarded_for_address():
                 },
             )
 
-        first = post_with_forwarded_for("203.0.113.5, 10.0.0.1")
+        # Same last (proxy-appended) hop, different leading hop -- same key.
+        first = post_with_forwarded_for("10.0.0.1, 203.0.113.5")
         assert first.status_code == 403
 
-        second = post_with_forwarded_for("203.0.113.5, 10.0.0.2")
+        second = post_with_forwarded_for("10.0.0.2, 203.0.113.5")
         assert second.status_code == 429
 
+        # A genuinely different last hop gets its own counter.
         third = post_with_forwarded_for("198.51.100.9")
         assert third.status_code == 403
+        assert audit_row_count(conn) == 0
+
+
+def test_spoofed_leading_hop_does_not_evade_rate_limit():
+    # Regression test: an attacker sending their own X-Forwarded-For
+    # value (the leading hop) before the trusted proxy appends the real
+    # one must not be able to obtain a fresh counter by varying it.
+    limiter = RateLimiter(max_requests=1, window_seconds=60)
+    test_client, conn = make_client(rate_limiter=limiter)
+    with test_client:
+        body = json.dumps(workflow_payload()).encode()
+        bad_signature = "sha256=" + "0" * 64
+
+        def post_with_forwarded_for(forwarded_for: str):
+            return test_client.post(
+                "/webhook/discourse",
+                content=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Discourse-Workflow-Signature": bad_signature,
+                    "X-Discourse-Workflow": "trusted",
+                    "X-Forwarded-For": forwarded_for,
+                },
+            )
+
+        real_proxy_appended_ip = "203.0.113.5"
+        first = post_with_forwarded_for(f"attacker-spoofed-1, {real_proxy_appended_ip}")
+        assert first.status_code == 403
+
+        for spoofed_leading_value in ("attacker-spoofed-2", "203.0.113.5", "anything-else"):
+            response = post_with_forwarded_for(
+                f"{spoofed_leading_value}, {real_proxy_appended_ip}"
+            )
+            assert response.status_code == 429
+
         assert audit_row_count(conn) == 0
 
 

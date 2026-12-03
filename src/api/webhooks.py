@@ -154,10 +154,17 @@ def _validate_workflow_envelope(
 
 
 def _source_ip(request: Request) -> str:
-    """Source IP for rate-limiting: first X-Forwarded-For address, else the connecting client."""
+    """Source IP for rate-limiting: last X-Forwarded-For address, else the connecting client.
+
+    The LAST hop, not the first: per README.md's documented single
+    reverse-proxy deployment, nginx's `$proxy_add_x_forwarded_for`
+    appends the real connecting peer's address to whatever value a
+    caller already sent -- so the first value is attacker-suppliable,
+    while the last is the one the trusted proxy itself added.
+    """
     forwarded_for = request.headers.get("X-Forwarded-For")
     if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
+        return forwarded_for.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"
 
 
