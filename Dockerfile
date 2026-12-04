@@ -1,4 +1,6 @@
-FROM python:3.12-slim
+# python:3.12-slim as of 2026-12-03. Refresh by running:
+#   docker pull python:3.12-slim && docker inspect --format '{{index .RepoDigests 0}}' python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 WORKDIR /app
 
@@ -6,6 +8,14 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src/ ./src/
+
+# Run as a dedicated non-root user rather than the image default (root).
+# The host-mounted ./data volume (docker-compose.yml) must be writable
+# by this UID/GID for the audit database to be created.
+RUN groupadd --gid 1000 trustbot && \
+    useradd --uid 1000 --gid trustbot --no-create-home trustbot && \
+    chown -R trustbot:trustbot /app
+USER trustbot
 
 EXPOSE 8080
 

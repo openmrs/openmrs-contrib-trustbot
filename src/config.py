@@ -47,6 +47,7 @@ class RateLimitRule(BaseModel):
 class RateLimitingConfig(BaseModel):
     discourse_webhook: RateLimitRule
     slack_commands: RateLimitRule
+    admin_log_level: RateLimitRule
 
 
 class LoggingConfig(BaseModel):
@@ -61,6 +62,7 @@ class DatabaseConfig(BaseModel):
 class AdminConfig(BaseModel):
     port: int = 8080
     require_auth: bool = True
+    enable_docs: bool = False
 
 
 class ServiceConfig(BaseModel):

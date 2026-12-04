@@ -76,6 +76,13 @@ rate_limiting:
     max_requests: 10
     window_seconds: 60
 
+  # Admin log-level endpoint: max requests per window per source IP.
+  # Generous by default since this is operator-only, far lower-volume
+  # than the webhook/Slack surfaces above.
+  admin_log_level:
+    max_requests: 30
+    window_seconds: 60
+
 # -----------------------------------------------------------------------------
 # Logging
 # -----------------------------------------------------------------------------
@@ -110,6 +117,12 @@ admin:
   # Whether to require authentication on admin endpoints.
   # Always set to true in production.
   require_auth: true
+
+  # Whether to expose FastAPI's auto-generated /docs, /redoc, and
+  # /openapi.json endpoints. Always false in production; set true (or
+  # set the ENABLE_DOCS environment variable, which overrides this)
+  # for local development convenience.
+  enable_docs: false
 
   # Admin API credentials are supplied via environment variables:
   #   ADMIN_API_TOKEN

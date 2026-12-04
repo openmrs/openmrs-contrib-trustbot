@@ -1,6 +1,8 @@
 from pathlib import Path
 
+import pytest
 import yaml
+from pydantic import ValidationError
 
 from src.config import load_config
 
@@ -109,3 +111,42 @@ def test_discourse_minimum_promotion_trust_level_respects_explicit_value(tmp_pat
     config = load_config(config_path)
 
     assert config.discourse.minimum_promotion_trust_level == 3
+
+
+def test_rate_limiting_admin_log_level_parses_from_example_config():
+    config = load_config(EXAMPLE_CONFIG)
+
+    assert config.rate_limiting.admin_log_level.max_requests == 30
+    assert config.rate_limiting.admin_log_level.window_seconds == 60
+
+
+def test_rate_limiting_admin_log_level_is_required(tmp_path):
+    raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
+    raw["rate_limiting"].pop("admin_log_level", None)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(raw))
+
+    with pytest.raises(ValidationError):
+        load_config(config_path)
+
+
+def test_admin_enable_docs_defaults_to_false_when_absent(tmp_path):
+    raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
+    raw["admin"].pop("enable_docs", None)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(raw))
+
+    config = load_config(config_path)
+
+    assert config.admin.enable_docs is False
+
+
+def test_admin_enable_docs_respects_explicit_true(tmp_path):
+    raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
+    raw["admin"]["enable_docs"] = True
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(raw))
+
+    config = load_config(config_path)
+
+    assert config.admin.enable_docs is True

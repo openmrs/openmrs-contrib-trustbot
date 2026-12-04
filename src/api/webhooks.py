@@ -71,6 +71,7 @@ from src.engine import evaluator
 from src.engine.loader import load_rules
 from src.logging_setup import redact_headers
 from src.ratelimit import RateLimiter
+from src.source_ip import source_ip as _source_ip
 from src.triggers import discourse_webhook, discourse_workflow
 
 logger = logging.getLogger(__name__)
@@ -151,21 +152,6 @@ def _validate_workflow_envelope(
     delta_seconds = abs((datetime.now(UTC) - event_time).total_seconds())
     if delta_seconds > replay_window_seconds:
         raise ValueError("timestamp outside replay window")
-
-
-def _source_ip(request: Request) -> str:
-    """Source IP for rate-limiting: last X-Forwarded-For address, else the connecting client.
-
-    The LAST hop, not the first: per README.md's documented single
-    reverse-proxy deployment, nginx's `$proxy_add_x_forwarded_for`
-    appends the real connecting peer's address to whatever value a
-    caller already sent -- so the first value is attacker-suppliable,
-    while the last is the one the trusted proxy itself added.
-    """
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        return forwarded_for.split(",")[-1].strip()
-    return request.client.host if request.client else "unknown"
 
 
 def create_webhooks_router(

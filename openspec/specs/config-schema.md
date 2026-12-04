@@ -106,6 +106,13 @@ rate_limiting:
     max_requests: 10
     window_seconds: 60
 
+  # Admin log-level endpoint: max requests per window per source IP.
+  # Generous by default since this is operator-only, far lower-volume
+  # than the webhook/Slack surfaces above.
+  admin_log_level:
+    max_requests: 30
+    window_seconds: 60
+
 # -----------------------------------------------------------------------------
 # Logging
 # -----------------------------------------------------------------------------
@@ -138,6 +145,12 @@ admin:
   # Whether to require authentication on admin endpoints.
   # Always set to true in production.
   require_auth: true
+
+  # Whether to expose FastAPI's auto-generated /docs, /redoc, and
+  # /openapi.json endpoints. Always false in production; set true (or
+  # set the ENABLE_DOCS environment variable, which overrides this)
+  # for local development convenience.
+  enable_docs: false
 
   # Admin API credentials are supplied via environment variables:
   #   ADMIN_API_TOKEN
@@ -265,6 +278,7 @@ These are never stored in YAML files.
 | `ADMIN_API_TOKEN` | Yes | Bearer token for the admin API endpoints |
 | `LOG_LEVEL` | No | Overrides `logging.level` in `config.yaml` if set |
 | `DRY_RUN` | No | Overrides `dry_run` in `config.yaml` if set (`true`/`false`, case-insensitive) |
+| `ENABLE_DOCS` | No | Overrides `admin.enable_docs` in `config.yaml` if set (`true`/`false`, case-insensitive) — enables FastAPI's `/docs`, `/redoc`, and `/openapi.json`; local development only, never set in production |
 | `CONFIG_PATH` | No | Path to `config.yaml`. Defaults to `/config/config.yaml` (the container mount path); `docker-compose.yml` always sets this explicitly to that same path, overriding `.env`, so this is only meaningful for local, non-Docker development |
 | `RULES_PATH` | No | Path to `rules.yaml`. Defaults to `/config/rules.yaml` (the container mount path); `docker-compose.yml` always sets this explicitly to that same path, overriding `.env`, so this is only meaningful for local, non-Docker development |
 | `DATABASE_PATH` | No | Overrides `database.path` in `config.yaml` if set. `docker-compose.yml` always sets this explicitly to the container mount path (`/data/audit.db`), overriding `.env`, so this is only meaningful for local, non-Docker development |

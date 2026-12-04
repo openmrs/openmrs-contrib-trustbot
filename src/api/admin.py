@@ -5,6 +5,11 @@ changeable at runtime without restarting the service via a protected
 admin endpoint. All admin endpoints require a valid ADMIN_API_TOKEN bearer
 token when admin.require_auth is true (config.yaml) — see spec §6 for
 security requirements. Endpoints here must never log secrets.
+
+Per the admin-log-level-rate-limiting spec, requests are also rate
+limited per source IP (checked before authorization), using the same
+RateLimiter and last-hop X-Forwarded-For derivation as the Discourse
+webhook route.
 """
 
 from __future__ import annotations
@@ -15,6 +20,8 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 
 from src import logging_setup
+from src.ratelimit import RateLimiter
+from src.source_ip import source_ip as _source_ip
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +35,9 @@ def _is_authorized(request: Request, admin_api_token: str) -> bool:
     return hmac.compare_digest(provided_token, admin_api_token)
 
 
-def create_admin_router(*, admin_api_token: str, require_auth: bool) -> APIRouter:
+def create_admin_router(
+    *, admin_api_token: str, require_auth: bool, rate_limiter: RateLimiter
+) -> APIRouter:
     """Construct and return the configured admin router."""
     router = APIRouter(prefix="/admin")
 
@@ -38,6 +47,11 @@ def create_admin_router(*, admin_api_token: str, require_auth: bool) -> APIRoute
         logger.debug(
             "received request: headers=%s", logging_setup.redact_headers(dict(request.headers))
         )
+
+        source_ip = _source_ip(request)
+        if not rate_limiter.is_allowed(source_ip):
+            logger.warning("Admin log-level rate limit exceeded for source IP %s", source_ip)
+            raise HTTPException(status_code=429, detail="rate limit exceeded")
 
         if require_auth and not _is_authorized(request, admin_api_token):
             logger.warning("Admin log-level change rejected: missing or invalid bearer token")

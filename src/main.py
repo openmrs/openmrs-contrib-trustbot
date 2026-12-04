@@ -37,7 +37,18 @@ from src.ratelimit import RateLimiter
 config = load_config()
 configure_logging(config.logging.level)
 
-app = FastAPI(title="OpenMRS Trust Bot")
+_enable_docs_override = os.environ.get("ENABLE_DOCS", "").strip().lower()
+enable_docs = (
+    _enable_docs_override in ("true", "1", "yes", "on")
+    if _enable_docs_override
+    else config.admin.enable_docs
+)
+app = FastAPI(
+    title="OpenMRS Trust Bot",
+    docs_url="/docs" if enable_docs else None,
+    redoc_url="/redoc" if enable_docs else None,
+    openapi_url="/openapi.json" if enable_docs else None,
+)
 
 silence_uvicorn_access_log()
 timestamp_uvicorn_error_log()
@@ -50,9 +61,14 @@ if config.admin.require_auth and not _admin_api_token:
     raise RuntimeError(
         "ADMIN_API_TOKEN must be set when admin.require_auth is true (config.yaml)"
     )
+admin_log_level_rate_limiter = RateLimiter(
+    max_requests=config.rate_limiting.admin_log_level.max_requests,
+    window_seconds=config.rate_limiting.admin_log_level.window_seconds,
+)
 admin_router = admin.create_admin_router(
     admin_api_token=_admin_api_token,
     require_auth=config.admin.require_auth,
+    rate_limiter=admin_log_level_rate_limiter,
 )
 app.include_router(admin_router)
 

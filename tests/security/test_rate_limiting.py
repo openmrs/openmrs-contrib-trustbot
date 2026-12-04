@@ -57,6 +57,9 @@ rate_limiting:
   slack_commands:
     max_requests: 2
     window_seconds: 60
+  admin_log_level:
+    max_requests: 2
+    window_seconds: 60
 database:
   path: "{db_path}"
 """
@@ -188,3 +191,19 @@ def test_slack_command_burst_past_limit_gets_rate_limited_message_for_excess(
     assert RATE_LIMITED_MESSAGE not in responses[0].text
     assert RATE_LIMITED_MESSAGE not in responses[1].text
     assert RATE_LIMITED_MESSAGE in responses[2].text
+
+
+def post_log_level(client: TestClient, *, source_ip: str, token: str = "dummy-admin-token"):
+    return client.post(
+        "/admin/log-level?level=DEBUG",
+        headers={"Authorization": f"Bearer {token}", "X-Forwarded-For": source_ip},
+    )
+
+
+def test_admin_log_level_burst_past_limit_gets_429_for_excess(app_client):
+    source_ip = "203.0.113.99"
+
+    responses = [post_log_level(app_client, source_ip=source_ip) for _ in range(3)]
+
+    assert [r.status_code for r in responses[:2]] == [200, 200]
+    assert responses[2].status_code == 429

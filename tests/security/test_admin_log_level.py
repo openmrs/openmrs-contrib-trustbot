@@ -31,6 +31,9 @@ rate_limiting:
   slack_commands:
     max_requests: 10
     window_seconds: 60
+  admin_log_level:
+    max_requests: 30
+    window_seconds: 60
 database:
   path: "{db_path}"
 """
