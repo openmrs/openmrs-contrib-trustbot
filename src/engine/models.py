@@ -63,6 +63,10 @@ class TriggerEvent(BaseModel):
     name: str | None = None      # matches a Trigger.name, e.g. "trusted" or "user_promoted"
     openmrs_id: str              # target user
     source: str | None = None    # e.g. the issuing Slack username
+    source_id: str | None = None # stable id for `source`, e.g. Slack's user_id -- unlike
+                                  # source/username, doesn't change if the user renames
+                                  # themselves. None where no such stable id exists (e.g.
+                                  # a Discourse-triggered event has no per-event issuer).
     payload: dict[str, Any] = {}
 
 

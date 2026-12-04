@@ -49,6 +49,7 @@ def build_trust_event(command: dict, *, trusted_channel_id: str) -> TriggerEvent
         type="slack_trust_command",
         openmrs_id=openmrs_id,
         source=command.get("user_name"),
+        source_id=command.get("user_id"),
         payload={"channel_id": command.get("channel_id")},
     )
 
@@ -68,5 +69,6 @@ def build_revoke_event(command: dict, *, trusted_channel_id: str) -> TriggerEven
         type="slack_revoke_command",
         openmrs_id=openmrs_id,
         source=command.get("user_name"),
+        source_id=command.get("user_id"),
         payload={"channel_id": command.get("channel_id")},
     )

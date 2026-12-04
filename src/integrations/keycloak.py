@@ -78,33 +78,34 @@ class KeycloakClient:
             raise UserNotFoundError(openmrs_id)
         return user_id
 
-    def _group_names_for_user_id(self, user_id: str) -> list[str]:
-        groups = self._call_with_retry(self._admin.get_user_groups, user_id)
-        return [group["name"] for group in groups]
+    def _user_groups(self, user_id: str) -> list[dict]:
+        return self._call_with_retry(self._admin.get_user_groups, user_id)
 
     def get_user_groups(self, openmrs_id: str) -> list[str]:
         """Return the user's current group names, queried live (never cached)."""
         user_id = self._require_user_id(openmrs_id)
-        return self._group_names_for_user_id(user_id)
+        return [group["name"] for group in self._user_groups(user_id)]
 
     def add_user_to_groups(
         self, openmrs_id: str, groups: list[str], *, dry_run: bool = False
     ) -> list[str]:
         """Add openmrs_id to each of `groups` it isn't already in.
 
-        Idempotent: existing memberships are left untouched. Returns the
-        list of group names actually added (empty if the user already had
-        all of them). Raises UserNotFoundError if openmrs_id doesn't exist.
-        When dry_run is True, current membership is still queried live and
-        the would-be-added list is still returned, but no group_user_add
-        call is made.
+        Idempotent: existing memberships are left untouched. Membership is
+        matched by full group path, not bare name, so a same-named group
+        elsewhere in the realm's hierarchy doesn't cause a false no-op.
+        Returns the list of group names actually added (empty if the user
+        already had all of them). Raises UserNotFoundError if openmrs_id
+        doesn't exist. When dry_run is True, current membership is still
+        queried live and the would-be-added list is still returned, but no
+        group_user_add call is made.
         """
         user_id = self._require_user_id(openmrs_id)
-        current = set(self._group_names_for_user_id(user_id))
+        current_paths = {group["path"] for group in self._user_groups(user_id)}
 
         added: list[str] = []
         for group_name in groups:
-            if group_name in current:
+            if f"/{group_name}" in current_paths:
                 continue
             if not dry_run:
                 group = self._call_with_retry(self._admin.get_group_by_path, f"/{group_name}")
@@ -118,18 +119,21 @@ class KeycloakClient:
         """Remove openmrs_id from each of `groups` it is currently in.
 
         Idempotent: groups the user doesn't have are left alone (not an
-        error). Returns the list of group names actually removed (empty
-        if the user held none of them). Raises UserNotFoundError if
-        openmrs_id doesn't exist. When dry_run is True, current membership
-        is still queried live and the would-be-removed list is still
-        returned, but no group_user_remove call is made.
+        error). Membership is matched by full group path, not bare name,
+        so a same-named group elsewhere in the realm's hierarchy doesn't
+        cause a false removal report. Returns the list of group names
+        actually removed (empty if the user held none of them). Raises
+        UserNotFoundError if openmrs_id doesn't exist. When dry_run is
+        True, current membership is still queried live and the
+        would-be-removed list is still returned, but no group_user_remove
+        call is made.
         """
         user_id = self._require_user_id(openmrs_id)
-        current = set(self._group_names_for_user_id(user_id))
+        current_paths = {group["path"] for group in self._user_groups(user_id)}
 
         removed: list[str] = []
         for group_name in groups:
-            if group_name not in current:
+            if f"/{group_name}" not in current_paths:
                 continue
             if not dry_run:
                 group = self._call_with_retry(self._admin.get_group_by_path, f"/{group_name}")

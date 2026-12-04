@@ -157,3 +157,47 @@ def test_build_revoke_event_blanks_out_blank_target_id():
 
     assert event is not None
     assert event.openmrs_id == ""
+
+
+def test_build_trust_event_captures_stable_source_id():
+    command = {
+        "channel_id": "C0123456789",
+        "text": "jdoe",
+        "user_name": "alice",
+        "user_id": "U0123456789",
+    }
+
+    event = build_trust_event(command, trusted_channel_id="C0123456789")
+
+    assert event.source == "alice"
+    assert event.source_id == "U0123456789"
+
+
+def test_build_trust_event_source_id_is_none_when_absent():
+    command = {"channel_id": "C0123456789", "text": "jdoe", "user_name": "alice"}
+
+    event = build_trust_event(command, trusted_channel_id="C0123456789")
+
+    assert event.source_id is None
+
+
+def test_build_revoke_event_captures_stable_source_id():
+    command = {
+        "channel_id": "C0123456789",
+        "text": "jdoe",
+        "user_name": "alice",
+        "user_id": "U0123456789",
+    }
+
+    event = build_revoke_event(command, trusted_channel_id="C0123456789")
+
+    assert event.source == "alice"
+    assert event.source_id == "U0123456789"
+
+
+def test_build_revoke_event_source_id_is_none_when_absent():
+    command = {"channel_id": "C0123456789", "text": "jdoe", "user_name": "alice"}
+
+    event = build_revoke_event(command, trusted_channel_id="C0123456789")
+
+    assert event.source_id is None

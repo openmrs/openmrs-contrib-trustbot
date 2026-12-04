@@ -131,17 +131,29 @@ def execute_rule(
             result.detail,
         )
 
-        record_event(
-            conn,
-            openmrs_id=event.openmrs_id,
-            trigger=event.type,
-            trigger_src=event.source,
-            rule_name=rule.name,
-            action=action.type,
-            action_detail=result.action_detail,
-            status=result.status,
-            detail=result.detail,
-        )
+        try:
+            record_event(
+                conn,
+                openmrs_id=event.openmrs_id,
+                trigger=event.type,
+                trigger_src=event.source,
+                trigger_src_id=event.source_id,
+                rule_name=rule.name,
+                action=action.type,
+                action_detail=result.action_detail,
+                status=result.status,
+                detail=result.detail,
+            )
+        except Exception as exc:  # noqa: BLE001 - an audit write failure must not block subsequent actions
+            logger.error(
+                "audit write failed: rule=%r action=%s openmrs_id=%s status=%s detail=%s error=%s",
+                rule.name,
+                action.type,
+                event.openmrs_id,
+                result.status,
+                result.detail,
+                exc,
+            )
         results.append(result)
     return results
 

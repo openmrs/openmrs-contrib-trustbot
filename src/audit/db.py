@@ -34,6 +34,10 @@ def get_connection(db_path: str) -> sqlite3.Connection:
     with open(SCHEMA_PATH) as f:
         conn.executescript(f.read())
     conn.commit()
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(audit_log)")}
+    if "trigger_src_id" not in columns:
+        conn.execute("ALTER TABLE audit_log ADD COLUMN trigger_src_id TEXT")
+        conn.commit()
     return conn
 
 
@@ -43,6 +47,7 @@ def record_event(
     openmrs_id: str,
     trigger: str,
     trigger_src: str | None,
+    trigger_src_id: str | None = None,
     rule_name: str,
     action: str,
     action_detail: str | None,
@@ -55,15 +60,16 @@ def record_event(
     conn.execute(
         """
         INSERT INTO audit_log (
-            timestamp, openmrs_id, trigger, trigger_src, rule_name,
+            timestamp, openmrs_id, trigger, trigger_src, trigger_src_id, rule_name,
             action, action_detail, status, detail
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             datetime.now(UTC).isoformat(),
             openmrs_id,
             trigger,
             trigger_src,
+            trigger_src_id,
             rule_name,
             action,
             action_detail,
@@ -81,7 +87,7 @@ def get_recent_events(conn: sqlite3.Connection, openmrs_id: str, *, limit: int =
     """
     cursor = conn.execute(
         """
-        SELECT timestamp, trigger, trigger_src, rule_name, action, action_detail, status, detail
+        SELECT timestamp, trigger, trigger_src, trigger_src_id, rule_name, action, action_detail, status, detail
         FROM audit_log
         WHERE openmrs_id = ?
         ORDER BY id DESC
@@ -102,7 +108,7 @@ def get_recent_activity(conn: sqlite3.Connection, *, limit: int = 10) -> list[di
     """
     cursor = conn.execute(
         """
-        SELECT timestamp, openmrs_id, trigger, trigger_src, rule_name, action, action_detail, status, detail
+        SELECT timestamp, openmrs_id, trigger, trigger_src, trigger_src_id, rule_name, action, action_detail, status, detail
         FROM audit_log
         ORDER BY id DESC
         LIMIT ?

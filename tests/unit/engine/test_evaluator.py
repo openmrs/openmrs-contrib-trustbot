@@ -293,3 +293,63 @@ def test_execute_rule_unknown_action_type_is_recorded_as_failure(tmp_path):
 
     assert results[0].status == "failure"
     assert "not_a_real_action" in results[0].detail
+
+
+def test_execute_rule_records_event_source_id_in_audit_row(tmp_path, monkeypatch):
+    def fake_executor(action, event, dry_run):
+        return ActionResult(status="success", detail="ok")
+
+    monkeypatch.setitem(evaluator.ACTION_EXECUTORS, "keycloak_add_groups", fake_executor)
+
+    rule = make_rule("grant", ["slack_trust_command"])
+    event = TriggerEvent(
+        type="slack_trust_command",
+        openmrs_id="jdoe",
+        source="alice",
+        source_id="U0123456789",
+    )
+    conn = get_connection(str(tmp_path / "audit.db"))
+
+    evaluator.execute_rule(rule, event, conn=conn)
+
+    row = conn.execute("SELECT trigger_src, trigger_src_id FROM audit_log").fetchone()
+    assert row == ("alice", "U0123456789")
+
+
+def test_execute_rule_continues_and_logs_error_when_audit_write_raises(
+    tmp_path, monkeypatch, caplog
+):
+    calls = []
+
+    def fake_executor(action, event, dry_run):
+        calls.append(action.type)
+        return ActionResult(status="success", detail="ok")
+
+    monkeypatch.setitem(evaluator.ACTION_EXECUTORS, "keycloak_add_groups", fake_executor)
+
+    def broken_record_event(*args, **kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(evaluator, "record_event", broken_record_event)
+
+    rule = Rule(
+        name="two actions",
+        enabled=True,
+        triggers=[Trigger(type="slack_trust_command")],
+        actions=[
+            Action(type="keycloak_add_groups", groups=["jira-users"]),
+            Action(type="keycloak_add_groups", groups=["confluence-users"]),
+        ],
+    )
+    event = TriggerEvent(type="slack_trust_command", openmrs_id="jdoe", source="alice")
+    conn = get_connection(str(tmp_path / "audit.db"))
+
+    with caplog.at_level("ERROR"):
+        results = evaluator.execute_rule(rule, event, conn=conn)
+
+    assert calls == ["keycloak_add_groups", "keycloak_add_groups"]
+    assert [r.status for r in results] == ["success", "success"]
+
+    error_records = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert len(error_records) == 2
+    assert all("disk full" in r.message for r in error_records)

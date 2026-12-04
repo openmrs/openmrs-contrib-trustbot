@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     openmrs_id    TEXT    NOT NULL,          -- target user
     trigger       TEXT    NOT NULL,          -- e.g. 'discourse_trust_level', 'slack_trust_command'
     trigger_src   TEXT,                      -- e.g. Slack username, Discourse webhook URL
+    trigger_src_id TEXT,                     -- stable id for trigger_src, e.g. Slack's user_id
     rule_name     TEXT    NOT NULL,          -- matched rule name from YAML
     action        TEXT    NOT NULL,          -- e.g. 'keycloak_add_groups'
     action_detail TEXT,                      -- e.g. JSON list of groups
