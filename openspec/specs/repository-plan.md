@@ -97,8 +97,8 @@ at runtime and never committed to the repository:
 
 | Host path (example) | Container path | Purpose |
 |---|---|---|
-| `/opt/trustbot/config/` | `/config/` | Live `config.yaml` and `rules.yaml` |
-| `/opt/trustbot/data/` | `/data/` | SQLite audit database (`audit.db`) |
+| `/root/docker/trustbot/config/` | `/config/` | Live `config.yaml` and `rules.yaml` |
+| `/root/docker/trustbot/data/` | `/data/` | SQLite audit database (`audit.db`) |
 
 ### Hot-reload behavior
 - `rules.yaml` — re-read from `/config/` on every trigger event; changes take effect immediately

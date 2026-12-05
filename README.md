@@ -66,9 +66,11 @@ docker compose up --build
 
 `docker-compose.yml` mounts `./config` to `/config` (read-only) and
 `./data` to `/data` inside the container, and reads secrets from `.env`.
-In production these are host-mounted from `/opt/trustbot/config` and
-`/opt/trustbot/data` respectively (see the spec's Host-Mounted Volumes
-section) via the deployment's Terraform + Docker Compose configuration.
+In production these are host-mounted from `config/` and `data/`
+subdirectories of the `trustbot` compose folder (e.g.
+`/root/docker/trustbot/config` and `/root/docker/trustbot/data`; see
+the spec's Host-Mounted Volumes section) via the deployment's
+Terraform + Docker Compose configuration.
 
 `docker-compose.yml` always sets `CONFIG_PATH`, `RULES_PATH`, and
 `DATABASE_PATH` to the container's absolute mount paths itself,
@@ -76,6 +78,22 @@ overriding whatever `.env` sets for local development — so the same
 `.env` and `config/config.yaml` (with their relative, local paths) work
 for both `uvicorn` and `docker compose up` without editing anything when
 switching between them.
+
+**Upgrading an existing deployment to v1.7.0+:** the container now runs
+as a non-root user (UID/GID 1000), per the Dockerfile. If the
+host-mounted data directory (`audit.db`'s parent) was created by an
+earlier image version that ran as root, it will be owned by `root` and
+unwritable by the new non-root user — the service will fail to start
+with `sqlite3.OperationalError: attempt to write a readonly database`
+the first time it tries to apply a schema migration. Before deploying,
+run on the host:
+
+```bash
+sudo chown -R 1000:1000 /path/to/trustbot/data
+```
+
+(confirmed in production at `/root/docker/trustbot/data` — adjust to
+your deployment's actual path).
 
 ## Operating assumptions
 

@@ -53,8 +53,8 @@ Two directories are mounted from the Docker host into the container:
 
 | Host path (example) | Container path | Purpose |
 |---|---|---|
-| `/opt/trustbot/config/` | `/config/` | YAML rules files; changes are observed immediately without restart |
-| `/opt/trustbot/data/` | `/data/` | SQLite audit database (`audit.db`); persisted across container restarts |
+| `/root/docker/trustbot/config/` | `/config/` | YAML rules files; changes are observed immediately without restart |
+| `/root/docker/trustbot/data/` | `/data/` | SQLite audit database (`audit.db`); persisted across container restarts |
 
 Mounting config and data from the host simplifies backups, allows config edits without rebuilding the image, and keeps persistent state outside the container lifecycle.
 
