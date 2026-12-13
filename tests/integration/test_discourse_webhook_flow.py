@@ -55,7 +55,7 @@ def reset_keycloak_client():
     keycloak_integration._client = None
 
 
-def make_client(tmp_path):
+def make_client(tmp_path, *, minimum_promotion_trust_level: int = 1):
     conn = get_connection(str(tmp_path / "audit.db"))
     router = create_webhooks_router(
         webhook_secret=WEBHOOK_SECRET,
@@ -63,6 +63,7 @@ def make_client(tmp_path):
         discourse_base_url=DISCOURSE_BASE_URL,
         audit_conn=conn,
         rate_limiter=RateLimiter(max_requests=1000, window_seconds=60),
+        minimum_promotion_trust_level=minimum_promotion_trust_level,
     )
     app = FastAPI()
     app.include_router(router)
@@ -130,16 +131,20 @@ def test_no_op_grant_when_already_trusted(client):
     assert status == "no_change"
 
 
-def test_sub_threshold_promotion_returns_200_without_action(client):
-    test_client, conn = client
+def test_sub_threshold_promotion_returns_200_without_action(tmp_path):
+    # A deployment that configures a minimum above the default (1) --
+    # a promotion below that configured minimum takes no action.
+    test_client, conn = make_client(tmp_path, minimum_promotion_trust_level=2)
     keycloak_client = MagicMock()
     keycloak_integration.set_client(keycloak_client)
 
-    response = post_user_promoted_event(test_client, trust_level=1)
+    with test_client:
+        response = post_user_promoted_event(test_client, trust_level=1)
 
     assert response.status_code == 200
     keycloak_client.add_user_to_groups.assert_not_called()
     assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == 0
+    conn.close()
 
 
 def test_no_rule_matches_different_event_name(client):

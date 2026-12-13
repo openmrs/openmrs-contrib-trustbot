@@ -97,7 +97,7 @@ def build_event(
     payload: dict,
     *,
     discourse_base_url: str,
-    minimum_promotion_trust_level: int = 2,
+    minimum_promotion_trust_level: int = 1,
 ) -> TriggerEvent | None:
     """Build a `webhook` TriggerEvent from an already-verified, already-parsed payload.
 

@@ -1,8 +1,8 @@
 # <img src="./trustbot-icon.svg" width="25" alt="Trustbot icon"> OpenMRS Trust Bot
 
-Automates the elevation of OpenMRS community trust levels and downstream
-access (JIRA, Confluence, via Keycloak groups) based on Discourse trust
-signals and Slack-based human vouching — replacing the manual [Grant
+Automates granting and revoking OpenMRS community trust and downstream
+access (JIRA, Confluence, via Keycloak groups) based on Discourse events
+and Slack-based human vouching — replacing the manual [Grant
 Access to new users](https://github.com/openmrs/openmrs-contrib-itsmresources/wiki/Grant-Access-new-users)
 ITSM runbook.
 
@@ -182,7 +182,7 @@ config, so any name you choose works as long as a rule references it.
 
 1. In Discourse Admin > Plugins > Workflows, create a Workflow with:
   * A trigger condition for whatever event you want to react to (e.g.
-    a user's trust level increasing from 0 or 1 to 2, 3, or 4)
+    a change in a user's trust level)
   * A Code step (run before the HTTP request) that computes an
     HMAC-SHA256 signature of the request body, using a secret set as a
     workflow variable, and adds it as a custom header
@@ -297,11 +297,11 @@ sqlite3 data/audit.db "select * from audit_log;"
 Verify groups for user `test2` in Keycloak is an empty list, and that
 `test2` also exists as a Discourse user on your Discourse instance (its
 username must match the Keycloak username exactly). Trigger whatever
-condition your Workflow's trigger step is configured for (e.g. raising
-`test2`'s Discourse trust level from below 2 to 2 or above). Your
-configured Workflow should fire, and you should see the appropriate
-groups added to the `test2` account in Keycloak — check `data/audit.db`
-(as above) for a `workflow` row to confirm.
+condition your Workflow's trigger step is configured for (e.g. changing
+`test2`'s Discourse trust level). Your configured Workflow should fire,
+and you should see the appropriate groups added to the `test2` account
+in Keycloak — check `data/audit.db` (as above) for a `workflow` row to
+confirm.
 
 ### Test a native Discourse webhook
 

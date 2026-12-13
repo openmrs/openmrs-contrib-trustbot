@@ -40,10 +40,13 @@ discourse:
   # must carry before a rule using it is evaluated. A native
   # user_promoted event fires on any trust-level increase, not only
   # reaching this threshold -- a promotion below it is silently ignored
-  # (HTTP 200, no action), not an error. Default 2 (TL2). Not read by
-  # the Workflow path, whose own Discourse-side trigger condition
-  # already narrows which promotions fire it.
-  minimum_promotion_trust_level: 2
+  # (HTTP 200, no action), not an error. Default 1 -- the lowest trust
+  # level attainable via promotion, so every genuine promotion passes
+  # by default; raise this to require a higher trust level before a
+  # rule using this trigger fires. Not read by the Workflow path,
+  # whose own Discourse-side trigger condition already narrows which
+  # promotions fire it.
+  minimum_promotion_trust_level: 1
 
   # Discourse API credentials are supplied via environment variables:
   #   DISCOURSE_API_KEY

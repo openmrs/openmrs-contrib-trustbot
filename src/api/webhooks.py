@@ -88,7 +88,7 @@ class WebhookContext:
     rate_limiter: RateLimiter
     dry_run: bool = False
     replay_window_seconds: int = 300
-    minimum_promotion_trust_level: int = 2
+    minimum_promotion_trust_level: int = 1
 
 
 def _verify_signature(raw_body: bytes, signature_header: str | None, secret: str) -> bool:
@@ -163,7 +163,7 @@ def create_webhooks_router(
     rate_limiter: RateLimiter,
     dry_run: bool = False,
     replay_window_seconds: int = 300,
-    minimum_promotion_trust_level: int = 2,
+    minimum_promotion_trust_level: int = 1,
 ) -> APIRouter:
     """Construct and return the configured webhook router."""
     context = WebhookContext(

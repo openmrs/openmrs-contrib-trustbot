@@ -60,8 +60,9 @@ serialized user's `username` field as the target OpenMRS ID, subject
 to the `openmrs-id-validation` capability's format check, and SHALL
 make the user's current `trust_level` available to the triggered
 action's payload. A promotion below a configured minimum trust level
-(`discourse.minimum_promotion_trust_level`, default 2) SHALL take no
-action rather than resolving to the target — see the scenario below.
+(`discourse.minimum_promotion_trust_level`, default 1 — the lowest
+trust level attainable via promotion) SHALL take no action rather than
+resolving to the target — see the scenario below.
 
 #### Scenario: Valid user_promoted payload
 - **WHEN** a validly-signed `user_promoted` request is routed to a
@@ -77,8 +78,8 @@ action rather than resolving to the target — see the scenario below.
   minimum
 - **THEN** the service responds HTTP 200 and takes no action, the same
   as for an event name no rule matches — not an error, since a
-  below-threshold promotion (e.g. TL0→TL1) is a normal Discourse event
-  that simply doesn't meet this rule's intended threshold, not a
+  below-threshold promotion is a normal Discourse event for a
+  deployment that configures a minimum above the default, not a
   malformed or unresolvable payload
 
 #### Scenario: user_promoted payload's username fails the format check

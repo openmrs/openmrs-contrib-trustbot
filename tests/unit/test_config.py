@@ -91,7 +91,7 @@ def test_discourse_replay_window_seconds_respects_explicit_value(tmp_path):
     assert config.discourse.replay_window_seconds == 60
 
 
-def test_discourse_minimum_promotion_trust_level_defaults_to_2_when_absent(tmp_path):
+def test_discourse_minimum_promotion_trust_level_defaults_to_1_when_absent(tmp_path):
     raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
     raw["discourse"].pop("minimum_promotion_trust_level", None)
     config_path = tmp_path / "config.yaml"
@@ -99,7 +99,7 @@ def test_discourse_minimum_promotion_trust_level_defaults_to_2_when_absent(tmp_p
 
     config = load_config(config_path)
 
-    assert config.discourse.minimum_promotion_trust_level == 2
+    assert config.discourse.minimum_promotion_trust_level == 1
 
 
 def test_discourse_minimum_promotion_trust_level_respects_explicit_value(tmp_path):

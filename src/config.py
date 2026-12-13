@@ -20,7 +20,7 @@ from pydantic import BaseModel
 class DiscourseConfig(BaseModel):
     base_url: str
     replay_window_seconds: int = 300
-    minimum_promotion_trust_level: int = 2
+    minimum_promotion_trust_level: int = 1
 
 
 class KeycloakRetryConfig(BaseModel):

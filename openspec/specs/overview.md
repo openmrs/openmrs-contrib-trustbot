@@ -66,7 +66,7 @@ The service is built around a simple, declarative **rules engine**: a collection
 
 ```yaml
 rules:
-  - name: "Grant community edit access at Discourse TL2"
+  - name: "Grant community edit access"
     triggers:
       - type: workflow            # a Discourse Workflow's HTTP action
         name: "trusted"           # matched against X-Discourse-Workflow
@@ -127,7 +127,7 @@ YAML files are loaded from the mounted `/config/` directory. See the [YAML Confi
 
 | Rule | Trigger | Actions |
 |---|---|---|
-| Community edit access (automatic) | Discourse trust level ≥ 2 | Add to `jira-users`, `jira-trunk-developer`, `confluence-users` in Keycloak |
+| Community edit access (automatic) | Discourse Workflow/webhook event (which event/trust-level threshold is configurable, not hardcoded) | Add to `jira-users`, `jira-trunk-developer`, `confluence-users` in Keycloak |
 | Community edit access (manual) | `slack_trust_command` from designated private channel | Add to `jira-users`, `jira-trunk-developer`, `confluence-users` in Keycloak |
 | Revoke community edit access | `slack_revoke_command` from designated private channel | Remove from `jira-users`, `jira-trunk-developer`, `confluence-users` in Keycloak |
 
@@ -318,10 +318,10 @@ Security is a primary concern given the service directly controls privilege esca
 
 ## 8. Open Questions
 
-1. ~~**Trust level mapping**~~ **Resolved:** Discourse Trust Level ≥ 2 triggers the grant of `jira-users`, `jira-trunk-developer`, and `confluence-users` Keycloak groups. This is the primary MVP rule.
+1. ~~**Trust level mapping**~~ **Resolved:** A configurable Discourse Workflow or native webhook event (not a hardcoded trust-level threshold) triggers the grant of `jira-users`, `jira-trunk-developer`, and `confluence-users` Keycloak groups — which workflow/event maps to which action is declared in `rules.yaml`, not assumed in code. This is the primary MVP rule.
 2. ~~**User identity linking**~~ **Resolved:** Users authenticate to Discourse via Keycloak SSO, so the Discourse username is always identical to the OpenMRS ID / Keycloak username. Keycloak is the authoritative source for email addresses.
 3. ~~**Who is "trusted" in Slack?**~~ **Resolved:** Authorized users are members of the Discourse `/dev/5` group. MVP uses a restricted private Slack channel whose membership is limited to `/dev/5` members (managed by ITSM). The service validates the source channel ID against a configured value. A Slack username → OpenMRS ID mapping may be added in future to enable explicit self-elevation checks.
-4. ~~**`/trust` command behavior**~~ **Resolved:** `/trust <openmrs-id>` grants basic "member of the community" access via a `slack_trust_command` rule — same Keycloak groups as the Discourse TL2 rule.
+4. ~~**`/trust` command behavior**~~ **Resolved:** `/trust <openmrs-id>` grants basic "member of the community" access via a `slack_trust_command` rule — same Keycloak groups as the automatic Discourse Workflow/webhook rule.
 5. ~~**Additional Slack commands**~~ **Resolved:** `/trust <openmrs-id>`, `/trust-revoke <openmrs-id>`, and `/trust-status <openmrs-id>` — all restricted to the designated private channel.
 6. ~~**Notification behavior**~~ **Resolved:** No user notifications in MVP. `slack_notify`, `email`, and `discourse_notify` are deferred as future action types.
 7. ~~**Rollback / revocation**~~ **Resolved:** Manual revocation via `/trust-revoke`, triggering `keycloak_remove_groups`. Automatic revocation and writing back to Discourse trust levels are out of scope.
