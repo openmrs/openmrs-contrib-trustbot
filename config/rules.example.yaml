@@ -79,6 +79,28 @@ rules:
   #         - confluence-users
 
   # ---------------------------------------------------------------------------
+  # Automatically grant community edit access when the Discourse
+  # "Smart Developer" Workflow is triggered (its HTTP action step
+  # POSTs here with X-Discourse-Workflow: Smart Developer, fired when
+  # a user is granted the "Smart Developer" badge). Any workflow name
+  # a rule references here is accepted — there is no single hardcoded
+  # name.
+  # ---------------------------------------------------------------------------
+  - name: "Grant community edit access (Smart Developer badge)"
+    enabled: true
+    triggers:
+      - type: workflow
+        name: "Smart Developer"
+    actions:
+      - type: keycloak_add_groups
+        groups:
+          - jira-users
+          - jira-trunk-developer
+          - confluence-users
+      - type: slack_notify
+        message: "${openmrs_id} trusted by OpenMRS Talk (Smart Developer badge)"
+
+  # ---------------------------------------------------------------------------
   # Automatically revoke community edit access when Discourse's
   # "untrusted" Workflow is triggered (its HTTP action step POSTs here
   # with X-Discourse-Workflow: untrusted). Any workflow name a rule
