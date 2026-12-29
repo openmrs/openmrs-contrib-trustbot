@@ -13,6 +13,8 @@ from slack_sdk import WebClient
 
 _client: WebClient | None = None
 _default_channel: str | None = None
+_discourse_base_url: str | None = None
+_keycloak_base_url: str | None = None
 
 
 def build_client(bot_token: str) -> WebClient:
@@ -51,3 +53,37 @@ def get_default_channel() -> str:
             "Slack notify default channel not initialized; call set_default_channel() at startup"
         )
     return _default_channel
+
+
+def set_discourse_base_url(base_url: str) -> None:
+    """Install the Discourse base URL available to a `slack_notify` message as ${discourse_base_url}.
+
+    Called once at startup (see src/main.py) with config.discourse.base_url.
+    """
+    global _discourse_base_url
+    _discourse_base_url = base_url
+
+
+def get_discourse_base_url() -> str:
+    if _discourse_base_url is None:
+        raise RuntimeError(
+            "Slack notify Discourse base URL not initialized; call set_discourse_base_url() at startup"
+        )
+    return _discourse_base_url
+
+
+def set_keycloak_base_url(base_url: str) -> None:
+    """Install the Keycloak base URL available to a `slack_notify` message as ${keycloak_base_url}.
+
+    Called once at startup (see src/main.py) with config.keycloak.base_url.
+    """
+    global _keycloak_base_url
+    _keycloak_base_url = base_url
+
+
+def get_keycloak_base_url() -> str:
+    if _keycloak_base_url is None:
+        raise RuntimeError(
+            "Slack notify Keycloak base URL not initialized; call set_keycloak_base_url() at startup"
+        )
+    return _keycloak_base_url

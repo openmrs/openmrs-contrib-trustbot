@@ -36,7 +36,11 @@ def notify(action: Action, event: TriggerEvent, dry_run: bool = False) -> Action
     channel = getattr(action, "channel", None) or slack_notify_integration.get_default_channel()
 
     try:
-        rendered = Template(action.message).substitute(openmrs_id=event.openmrs_id)
+        rendered = Template(action.message).substitute(
+            openmrs_id=event.openmrs_id,
+            discourse_base_url=slack_notify_integration.get_discourse_base_url(),
+            keycloak_base_url=slack_notify_integration.get_keycloak_base_url(),
+        )
     except KeyError as exc:
         return ActionResult(status="failure", detail=f"Unknown template placeholder: {exc}")
 

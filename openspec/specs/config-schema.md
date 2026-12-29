@@ -379,8 +379,15 @@ servers, so this project has no way to add a signed field to them.
 
 ### `slack_notify` action: optional `channel`, templated `message`
 `type: slack_notify` posts a message to Slack when a rule fires.
-`message` is required and supports `${openmrs_id}`, interpolated from
-the firing event's target OpenMRS ID — e.g. `message: "${openmrs_id}
+`message` is required and supports three placeholders: `${openmrs_id}`,
+interpolated from the firing event's target OpenMRS ID — e.g.
+`message: "${openmrs_id} trusted by OpenMRS Talk"`; `${discourse_base_url}`,
+interpolated from `discourse.base_url`; and `${keycloak_base_url}`,
+interpolated from `keycloak.base_url`. The latter two let a message
+link to the subject's Discourse profile or Keycloak account using
+Slack's `<url|label>` link syntax (not Markdown), e.g.
+`message: "<${discourse_base_url}/u/${openmrs_id}|${openmrs_id}>
+trusted by OpenMRS Talk"` or `message: "<${keycloak_base_url}|${openmrs_id}>
 trusted by OpenMRS Talk"`. An unrecognized placeholder (a typo) fails
 the action loudly rather than posting a broken message, consistent with
 this project's "fail loudly" convention.

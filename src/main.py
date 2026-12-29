@@ -106,6 +106,8 @@ slack_notify_integration.set_client(
     slack_notify_integration.build_client(os.environ["SLACK_BOT_TOKEN"])
 )
 slack_notify_integration.set_default_channel(config.slack.trusted_channel_id)
+slack_notify_integration.set_discourse_base_url(config.discourse.base_url)
+slack_notify_integration.set_keycloak_base_url(config.keycloak.base_url)
 
 discourse_webhook_rate_limiter = RateLimiter(
     max_requests=config.rate_limiting.discourse_webhook.max_requests,

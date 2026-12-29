@@ -12,9 +12,13 @@ from src.integrations import slack_notify as slack_notify_integration
 @pytest.fixture(autouse=True)
 def reset_module_state():
     slack_notify_integration.set_default_channel("C_DEFAULT")
+    slack_notify_integration.set_discourse_base_url("https://talk.openmrs.org")
+    slack_notify_integration.set_keycloak_base_url("https://id.openmrs.org")
     yield
     slack_notify_integration._client = None
     slack_notify_integration._default_channel = None
+    slack_notify_integration._discourse_base_url = None
+    slack_notify_integration._keycloak_base_url = None
 
 
 def make_event(openmrs_id="jdoe"):
@@ -38,6 +42,34 @@ def test_renders_openmrs_id_and_posts_to_default_channel():
         channel="C_DEFAULT", text="jdoe trusted by OpenMRS Talk"
     )
     assert result.status == "success"
+
+
+def test_renders_discourse_base_url_placeholder():
+    client = MagicMock()
+    slack_notify_integration.set_client(client)
+
+    notify(
+        make_action(message="<${discourse_base_url}/u/${openmrs_id}|${openmrs_id}> trusted"),
+        make_event("jdoe"),
+    )
+
+    client.chat_postMessage.assert_called_once_with(
+        channel="C_DEFAULT", text="<https://talk.openmrs.org/u/jdoe|jdoe> trusted"
+    )
+
+
+def test_renders_keycloak_base_url_placeholder():
+    client = MagicMock()
+    slack_notify_integration.set_client(client)
+
+    notify(
+        make_action(message="<${keycloak_base_url}|${openmrs_id}> trusted"),
+        make_event("jdoe"),
+    )
+
+    client.chat_postMessage.assert_called_once_with(
+        channel="C_DEFAULT", text="<https://id.openmrs.org|jdoe> trusted"
+    )
 
 
 def test_explicit_channel_overrides_default():

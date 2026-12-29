@@ -21,6 +21,8 @@ def reset_clients():
     keycloak_integration._client = None
     slack_notify_integration._client = None
     slack_notify_integration._default_channel = None
+    slack_notify_integration._discourse_base_url = None
+    slack_notify_integration._keycloak_base_url = None
 
 
 def make_rule():
@@ -48,6 +50,8 @@ def test_both_actions_run_and_are_recorded(tmp_path):
     slack_client = MagicMock()
     slack_notify_integration.set_client(slack_client)
     slack_notify_integration.set_default_channel("C0123456789")
+    slack_notify_integration.set_discourse_base_url("https://talk.openmrs.org")
+    slack_notify_integration.set_keycloak_base_url("https://id.openmrs.org")
 
     results = evaluator.execute_rule(make_rule(), make_event(), conn=conn)
 
