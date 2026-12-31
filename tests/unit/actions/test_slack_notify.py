@@ -39,7 +39,10 @@ def test_renders_openmrs_id_and_posts_to_default_channel():
     result = notify(make_action(), make_event("jdoe"))
 
     client.chat_postMessage.assert_called_once_with(
-        channel="C_DEFAULT", text="jdoe trusted by OpenMRS Talk"
+        channel="C_DEFAULT",
+        text="jdoe trusted by OpenMRS Talk",
+        unfurl_links=False,
+        unfurl_media=False,
     )
     assert result.status == "success"
 
@@ -54,7 +57,10 @@ def test_renders_discourse_base_url_placeholder():
     )
 
     client.chat_postMessage.assert_called_once_with(
-        channel="C_DEFAULT", text="<https://talk.openmrs.org/u/jdoe|jdoe> trusted"
+        channel="C_DEFAULT",
+        text="<https://talk.openmrs.org/u/jdoe|jdoe> trusted",
+        unfurl_links=False,
+        unfurl_media=False,
     )
 
 
@@ -68,7 +74,10 @@ def test_renders_keycloak_base_url_placeholder():
     )
 
     client.chat_postMessage.assert_called_once_with(
-        channel="C_DEFAULT", text="<https://id.openmrs.org|jdoe> trusted"
+        channel="C_DEFAULT",
+        text="<https://id.openmrs.org|jdoe> trusted",
+        unfurl_links=False,
+        unfurl_media=False,
     )
 
 
@@ -79,7 +88,10 @@ def test_explicit_channel_overrides_default():
     notify(make_action(channel="#community"), make_event("jdoe"))
 
     client.chat_postMessage.assert_called_once_with(
-        channel="#community", text="jdoe trusted by OpenMRS Talk"
+        channel="#community",
+        text="jdoe trusted by OpenMRS Talk",
+        unfurl_links=False,
+        unfurl_media=False,
     )
 
 

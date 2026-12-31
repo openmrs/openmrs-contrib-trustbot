@@ -42,6 +42,11 @@ logger = logging.getLogger(__name__)
 RATE_LIMITED_MESSAGE = "You are sending commands too quickly. Please wait a moment and try again."
 MAX_ACTIVITY_LENGTH = 50
 
+# Applied to every respond()/ack() call below that carries real message
+# text, so Slack never generates a link-preview unfurl for these short,
+# informational responses.
+NO_UNFURL = {"unfurl_links": False, "unfurl_media": False}
+
 
 @dataclass
 class SlackContext:
@@ -89,7 +94,7 @@ def create_slack_app(
         user_id = body.get("user_id")
         if not rate_limiter.is_allowed(user_id):
             logger.warning("Slack command rate limit exceeded for user %s", user_id)
-            return ack(text=RATE_LIMITED_MESSAGE)
+            return ack(text=RATE_LIMITED_MESSAGE, **NO_UNFURL)
         return next()
 
     @app.command("/trust")
@@ -149,7 +154,7 @@ def _handle_trust(command: dict, context: SlackContext, respond) -> None:
         return  # wrong channel: silent rejection, no response (see build_trust_event)
 
     if not event.openmrs_id:
-        respond("Usage: `/trust <openmrs-id>`")
+        respond("Usage: `/trust <openmrs-id>`", **NO_UNFURL)
         return
 
     rule_set = load_rules()
@@ -159,6 +164,7 @@ def _handle_trust(command: dict, context: SlackContext, respond) -> None:
         respond(
             f"No rule is configured to handle `/trust` for `{event.openmrs_id}`.",
             response_type="in_channel",
+            **NO_UNFURL,
         )
         return
 
@@ -168,7 +174,7 @@ def _handle_trust(command: dict, context: SlackContext, respond) -> None:
             evaluator.execute_rule(rule, event, conn=context.audit_conn, dry_run=context.dry_run)
         )
 
-    respond(_format_response(event.openmrs_id, outcomes), response_type="in_channel")
+    respond(_format_response(event.openmrs_id, outcomes), response_type="in_channel", **NO_UNFURL)
 
 
 def _format_response(openmrs_id: str, outcomes: Sequence[ActionResult]) -> str:
@@ -196,7 +202,7 @@ def _handle_revoke(command: dict, context: SlackContext, respond) -> None:
         return  # wrong channel: silent rejection, no response (see build_revoke_event)
 
     if not event.openmrs_id:
-        respond("Usage: `/trust-revoke <openmrs-id>`")
+        respond("Usage: `/trust-revoke <openmrs-id>`", **NO_UNFURL)
         return
 
     rule_set = load_rules()
@@ -206,6 +212,7 @@ def _handle_revoke(command: dict, context: SlackContext, respond) -> None:
         respond(
             f"No rule is configured to handle `/trust-revoke` for `{event.openmrs_id}`.",
             response_type="in_channel",
+            **NO_UNFURL,
         )
         return
 
@@ -215,7 +222,9 @@ def _handle_revoke(command: dict, context: SlackContext, respond) -> None:
             evaluator.execute_rule(rule, event, conn=context.audit_conn, dry_run=context.dry_run)
         )
 
-    respond(_format_revoke_response(event.openmrs_id, outcomes), response_type="in_channel")
+    respond(
+        _format_revoke_response(event.openmrs_id, outcomes), response_type="in_channel", **NO_UNFURL
+    )
 
 
 def _format_revoke_response(openmrs_id: str, outcomes: Sequence[ActionResult]) -> str:
@@ -246,7 +255,7 @@ def _handle_trust_status(command: dict, context: SlackContext, respond) -> None:
 
     openmrs_id = normalize_openmrs_id(command.get("text") or "") or ""
     if not openmrs_id:
-        respond("Usage: `/trust-status <openmrs-id>`")
+        respond("Usage: `/trust-status <openmrs-id>`", **NO_UNFURL)
         return
 
     groups: list[str] | None
@@ -255,7 +264,9 @@ def _handle_trust_status(command: dict, context: SlackContext, respond) -> None:
         groups = keycloak_integration.get_client().get_user_groups(openmrs_id)
         groups_error = None
     except UserNotFoundError:
-        respond(f"`{openmrs_id}` was not found in Keycloak.", response_type="in_channel")
+        respond(
+            f"`{openmrs_id}` was not found in Keycloak.", response_type="in_channel", **NO_UNFURL
+        )
         return
     except Exception as exc:  # noqa: BLE001 - degrade this section, see design.md
         groups = None
@@ -306,6 +317,7 @@ def _handle_trust_status(command: dict, context: SlackContext, respond) -> None:
             events_error=events_error,
         ),
         response_type="in_channel",
+        **NO_UNFURL,
     )
 
 
@@ -365,7 +377,9 @@ def _handle_trust_activity(command: dict, context: SlackContext, respond) -> Non
 
     text = (command.get("text") or "").strip()
     if not _trust_activity_argument_is_valid(text):
-        respond("Usage: `/trust-activity [<n>]` (n must be a positive whole number)")
+        respond(
+            "Usage: `/trust-activity [<n>]` (n must be a positive whole number)", **NO_UNFURL
+        )
         return
     limit = int(text) if text else context.default_log_length
 
@@ -373,7 +387,7 @@ def _handle_trust_activity(command: dict, context: SlackContext, respond) -> Non
 
     rows = get_recent_activity(context.audit_conn, limit=limit)
 
-    respond(_format_activity_response(rows), response_type="in_channel")
+    respond(_format_activity_response(rows), response_type="in_channel", **NO_UNFURL)
 
 
 def _format_activity_response(rows: Sequence[dict]) -> str:

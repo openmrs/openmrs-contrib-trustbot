@@ -313,4 +313,10 @@ def test_rate_limited_command_is_unaffected_by_this_change(tmp_path):
     )
 
     assert next_called["value"] is False
-    assert ack_calls == [{"text": "You are sending commands too quickly. Please wait a moment and try again."}]
+    assert ack_calls == [
+        {
+            "text": "You are sending commands too quickly. Please wait a moment and try again.",
+            "unfurl_links": False,
+            "unfurl_media": False,
+        }
+    ]

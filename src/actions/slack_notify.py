@@ -48,7 +48,9 @@ def notify(action: Action, event: TriggerEvent, dry_run: bool = False) -> Action
         return ActionResult(status="dry_run", detail=f"Would post to {channel}: {rendered}")
 
     try:
-        slack_notify_integration.get_client().chat_postMessage(channel=channel, text=rendered)
+        slack_notify_integration.get_client().chat_postMessage(
+            channel=channel, text=rendered, unfurl_links=False, unfurl_media=False
+        )
     except SlackApiError as exc:
         error_code = exc.response.get("error") if exc.response is not None else None
         if error_code in _PERMISSION_ERROR_CODES:

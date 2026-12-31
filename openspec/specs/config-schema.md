@@ -408,6 +408,12 @@ has no `no_change` outcome: a notification has no prior state to
 compare against, so its result is always `success`, `dry_run` (no
 Slack API call made), or `failure`.
 
+The posted message always disables Slack's automatic link unfurling
+(`unfurl_links`/`unfurl_media`), so a `${discourse_base_url}`/
+`${keycloak_base_url}` link never generates an unwanted preview card —
+this applies to every message this service posts to Slack, not just
+`slack_notify`'s.
+
 ### Sensitive data in YAML
 YAML files are committed to version control. They must never contain secrets.
 The environment variables table above defines all secret values; `config.yaml`

@@ -170,7 +170,7 @@ def test_invalid_openmrs_id_shows_usage_hint_without_calling_discourse_or_keyclo
     assert len(responses) == 1
     response, kwargs = responses[0]
     assert "Usage:" in response
-    assert kwargs == {}
+    assert kwargs == {"unfurl_links": False, "unfurl_media": False}
     keycloak_client.get_user_groups.assert_not_called()
     discourse_client.get_trust_level.assert_not_called()
 

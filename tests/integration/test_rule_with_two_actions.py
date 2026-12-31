@@ -57,7 +57,10 @@ def test_both_actions_run_and_are_recorded(tmp_path):
 
     assert [r.status for r in results] == ["success", "success"]
     slack_client.chat_postMessage.assert_called_once_with(
-        channel="C0123456789", text="jdoe trusted by OpenMRS Talk"
+        channel="C0123456789",
+        text="jdoe trusted by OpenMRS Talk",
+        unfurl_links=False,
+        unfurl_media=False,
     )
 
     rows = conn.execute("SELECT action, status FROM audit_log ORDER BY id").fetchall()

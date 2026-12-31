@@ -42,8 +42,9 @@ def invoke(middleware, *, user_id, command):
     acked = {}
     next_called = {"value": False}
 
-    def ack(text=None):
+    def ack(text=None, **kwargs):
         acked["text"] = text
+        acked.update(kwargs)
 
     def next_func():
         next_called["value"] = True
@@ -74,7 +75,7 @@ def test_exceeding_limit_produces_rate_limited_message_and_skips_next(tmp_path):
     acked, next_called = invoke(middleware, user_id="U1", command="/trust")
 
     assert next_called is False
-    assert acked == {"text": RATE_LIMITED_MESSAGE}
+    assert acked == {"text": RATE_LIMITED_MESSAGE, "unfurl_links": False, "unfurl_media": False}
 
 
 def test_limit_is_shared_across_all_four_commands(tmp_path):
@@ -86,7 +87,11 @@ def test_limit_is_shared_across_all_four_commands(tmp_path):
     fourth_acked, fourth_next = invoke(middleware, user_id="U1", command="/trust-activity")
 
     assert (first_next, second_next, third_next, fourth_next) == (True, True, True, False)
-    assert fourth_acked == {"text": RATE_LIMITED_MESSAGE}
+    assert fourth_acked == {
+        "text": RATE_LIMITED_MESSAGE,
+        "unfurl_links": False,
+        "unfurl_media": False,
+    }
 
 
 def test_different_users_have_independent_counters(tmp_path):
@@ -106,7 +111,7 @@ def test_command_body_logged_at_debug_with_token_redacted_for_allowed_command(tm
         middleware(
             body={"user_id": "U1", "command": "/trust", "token": "deprecated-verification-token"},
             next=lambda: None,
-            ack=lambda text=None: None,
+            ack=lambda text=None, **kwargs: None,
             request=_FakeRequest(),
         )
 
@@ -122,7 +127,7 @@ def test_command_body_logged_at_debug_with_token_redacted_for_rate_limited_comma
         middleware(
             body={"user_id": "U1", "command": "/trust", "token": "deprecated-verification-token"},
             next=lambda: None,
-            ack=lambda text=None: None,
+            ack=lambda text=None, **kwargs: None,
             request=_FakeRequest(),
         )
 
